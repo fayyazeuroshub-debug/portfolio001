@@ -613,7 +613,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
       }
       const up = target > p;
       const inTiles = p < 1 || (p === 1 && !up);
-      const rate = inTiles ? (up ? 1 / 0.7 : 1 / 0.3) : 1 / 0.5;
+      const rate = inTiles ? (up ? 1 / 0.6 : 1 / 0.3) : 1 / 0.22;
       p = up ? Math.min(target, p + rate * dt) : Math.max(target, p - rate * dt);
       // Stop exactly on the full mosaic before carrying on, so both halves play in order.
       if ((phiRef.current < 1 && p > 1) || (phiRef.current > 1 && p < 1)) p = 1;
@@ -642,6 +642,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
   // Pointer depth: the drawing leans a few pixels with the pointer (fine pointers only, not with reduced motion).
   const artRef = useRef<SVGGElement>(null);
   const callRef = useRef<SVGGElement>(null);
+  const callRef2 = useRef<SVGGElement>(null);
   useEffect(() => {
     if (prefersReduced() || !window.matchMedia('(pointer: fine)').matches) return;
     let tx = 0, ty = 0, x = 0, y = 0, raf = 0;
@@ -650,6 +651,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
       y += (ty - y) * 0.08;
       artRef.current?.setAttribute('transform', `translate(${(x * 7).toFixed(2)} ${(y * 5).toFixed(2)})`);
       callRef.current?.setAttribute('transform', `translate(${(x * 12).toFixed(2)} ${(y * 8).toFixed(2)})`);
+      callRef2.current?.setAttribute('transform', `translate(${(x * 12).toFixed(2)} ${(y * 8).toFixed(2)})`);
       raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.001 ? requestAnimationFrame(tick) : 0;
     };
     const onMove = (e: globalThis.PointerEvent) => {
@@ -745,7 +747,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
   const renderO = phi >= 2 ? 1 : 0;
   // Labels show from the start and fade out as the shading takes over (40–50% of the pinned scroll).
   const calloutO = 1 - clamp01((progress - 0.4) / 0.1);
-  const lineO = phi >= 2 ? 0.3 : phi >= 1 ? 0 : 1 - phi;
+  const lineO = phi >= 2 ? 0.3 : phi >= 1 ? 0.25 * (2 - phi) : 1 - 0.75 * phi;
 
   const area = (h: Pt[]) => Math.abs(h.reduce((a, q, i) => { const n = h[(i + 1) % h.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
   const objs = DESK_OBJECTS.filter((o) => hulls.has(o.id)).sort((a, b) => area(hulls.get(b.id)!) - area(hulls.get(a.id)!));
@@ -818,7 +820,33 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
     }
   };
 
-  // Highlight, car lane and peek label. While the mosaic covers the drawing they move to a layer above it.
+  // Callouts, highlight, car lane and peek label. While the mosaic covers the drawing they move to a layer above it.
+  const callouts = (
+      <g aria-hidden className="hidden lg:inline" opacity={k01((intro - 0.55) / 0.45) * calloutO} visibility={calloutO <= 0 ? 'hidden' : undefined} style={{ fontFamily: 'var(--font-mono)' }}>
+        {CALLOUTS.map((c) => {
+          const [ax, ay] = P(...c.at);
+          const w = c.text.length * 6.9 + 34;
+          const lx = Math.min(vx + vw - 6 - (c.side === 'r' ? w : 0), Math.max(vx + 6 + (c.side === 'l' ? w : 0), ax + c.dx));
+          const ly = Math.min(vy + vh - 14, Math.max(vy + 14, ay + c.dy));
+          const on = active === c.id || (c.id === 'drawer-top' && (active === 'drawer-bottom' || active === 'cv' || active === 'casefiles'));
+          const bx = c.side === 'l' ? lx - w : lx;
+          return (
+            <g key={c.id} opacity={on ? 1 : 0.85}>
+              <polyline points={`${ax},${ay} ${lx},${ay + c.dy * 0.6} ${lx},${ly}`} fill="none" stroke={on ? OXIDE : INK} strokeDasharray="3 4" strokeWidth={1} />
+              <circle cx={ax} cy={ay} r={3.2} fill={on ? OXIDE : INK} />
+              <rect x={bx} y={ly - 11} width={w} height={22} fill={on ? INK : '#f7f5f0'} stroke={INK} strokeWidth={1} />
+              <text x={bx + 9} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : OXIDE}>
+                [{deskObject(c.id)?.key}]
+              </text>
+              <text x={bx + 33} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : INK} letterSpacing="0.04em">
+                {c.text.toUpperCase()}
+              </text>
+            </g>
+          );
+        })}
+      </g>
+  );
+
   const overlays = (
     <>
       {/* Highlight of the hovered or focused object (fades in), plus a one-line peek beside it. */}
@@ -914,29 +942,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
       {/* Undo the camera scale here: anchors follow the camera, label boxes keep their size and stay in frame. */}
       <g ref={callRef}>
       <g>
-      <g aria-hidden className="hidden lg:inline" opacity={k01((intro - 0.55) / 0.45) * calloutO} visibility={calloutO <= 0 ? 'hidden' : undefined} style={{ fontFamily: 'var(--font-mono)' }}>
-        {CALLOUTS.map((c) => {
-          const [ax, ay] = P(...c.at);
-          const w = c.text.length * 6.9 + 34;
-          const lx = Math.min(vx + vw - 6 - (c.side === 'r' ? w : 0), Math.max(vx + 6 + (c.side === 'l' ? w : 0), ax + c.dx));
-          const ly = Math.min(vy + vh - 14, Math.max(vy + 14, ay + c.dy));
-          const on = active === c.id || (c.id === 'drawer-top' && (active === 'drawer-bottom' || active === 'cv' || active === 'casefiles'));
-          const bx = c.side === 'l' ? lx - w : lx;
-          return (
-            <g key={c.id} opacity={on ? 1 : 0.85}>
-              <polyline points={`${ax},${ay} ${lx},${ay + c.dy * 0.6} ${lx},${ly}`} fill="none" stroke={on ? OXIDE : INK} strokeDasharray="3 4" strokeWidth={1} />
-              <circle cx={ax} cy={ay} r={3.2} fill={on ? OXIDE : INK} />
-              <rect x={bx} y={ly - 11} width={w} height={22} fill={on ? INK : '#f7f5f0'} stroke={INK} strokeWidth={1} />
-              <text x={bx + 9} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : OXIDE}>
-                [{deskObject(c.id)?.key}]
-              </text>
-              <text x={bx + 33} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : INK} letterSpacing="0.04em">
-                {c.text.toUpperCase()}
-              </text>
-            </g>
-          );
-        })}
-      </g>
+      {!mosaicOn && callouts}
       </g>
 
       </g>
@@ -979,6 +985,15 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
       <canvas ref={cvRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ visibility: mosaicOn ? 'visible' : 'hidden' }} />
       {mosaicOn && (
         <svg aria-hidden viewBox={viewBox.join(' ')} preserveAspectRatio="xMidYMid meet" className="pointer-events-none absolute inset-0 h-full w-full">
+          <g
+            ref={(g) => {
+              callRef2.current = g;
+              const t = callRef.current?.getAttribute('transform');
+              if (g && t) g.setAttribute('transform', t);
+            }}
+          >
+            {callouts}
+          </g>
           {overlays}
         </svg>
       )}

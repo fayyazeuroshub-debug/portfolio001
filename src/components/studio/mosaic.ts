@@ -69,15 +69,21 @@ export function makeGrid(img: HTMLImageElement, w: number, h: number, block: num
   return { cols, rows, block, px, order };
 }
 
-/** Line → mosaic: draw the first `f` (0–1) share of the blocks, in shuffled order. */
+/**
+ * Line → mosaic at `f` (0–1). Each block fades in from its own moment in the shuffled order,
+ * and stays slightly see-through so the line drawing shows under it until the mosaic resolves.
+ */
 export function drawTiles(ctx: CanvasRenderingContext2D, g: MosaicGrid, f: number, dpr: number) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  const n = Math.round(g.order.length * Math.min(1, Math.max(0, f)));
+  const t = Math.min(1, Math.max(0, f));
+  const n = g.order.length;
   const b = g.block * dpr;
   for (let k = 0; k < n; k++) {
+    const a = Math.min(1, Math.max(0, (t - (k / n) * 0.6) / 0.4));
+    if (a <= 0) continue;
     const i = g.order[k];
     const o = i * 4;
-    ctx.fillStyle = `rgba(${g.px[o]},${g.px[o + 1]},${g.px[o + 2]},${g.px[o + 3] / 255})`;
+    ctx.fillStyle = `rgba(${g.px[o]},${g.px[o + 1]},${g.px[o + 2]},${((g.px[o + 3] / 255) * a * 0.88).toFixed(3)})`;
     ctx.fillRect((i % g.cols) * b, Math.floor(i / g.cols) * b, Math.ceil(b), Math.ceil(b));
   }
 }
