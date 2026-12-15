@@ -75,14 +75,16 @@ type Prim = {
   draw?: (L: Layer) => ReactNode;
   /** Extra points (screen) that belong to the object's clickable area. */
   hull?: Pt[];
+  /** SVG transform for the drawing only (the car's tilt); hit areas stay put. */
+  tf?: string;
 };
 
 const ns = { vectorEffect: 'non-scaling-stroke' } as const;
 const inkFor = (L: Layer) => (L === 'render' ? 'rgba(22,24,27,0.8)' : INK);
 
 /** Per-object motion values (0–1) that the drawing reads. */
-type Fx = { screen: number; map: number; keys: number };
-const FX_REST: Fx = { screen: 1, map: 0, keys: 0 };
+type Fx = { screen: number; map: number; keys: number; carTilt: number };
+const FX_REST: Fx = { screen: 1, map: 0, keys: 0, carTilt: 0 };
 const k01 = (v: number) => Math.min(1, Math.max(0, v));
 
 function buildScene(open: { top: number; bottom: number }, lamp: number, carX = CAR_START, fx: Fx = FX_REST): Prim[] {
@@ -394,11 +396,15 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
 
   // Toy car on the front of the desk (drag it along x).
   const cx = Math.min(CAR_MAX, Math.max(CAR_MIN, carX));
+  // The car pitches a little with its speed (lag between where it is and where it is going).
+  const [pvx, pvy] = P(cx + 7, 67.5, 77.6);
+  const carTf = fx.carTilt ? `rotate(${fx.carTilt.toFixed(2)} ${pvx.toFixed(1)} ${pvy.toFixed(1)})` : undefined;
   add({
     key: 'car-body',
     id: 'car',
     box: [cx, cx + 14, 64, 71, 77.6, 80.6],
     color: '#b4462b',
+    tf: carTf,
     // A larger invisible touch area around the small car.
     hull: [P(cx - 7, 59, 77), P(cx + 21, 59, 77), P(cx + 21, 77, 77), P(cx - 7, 77, 77), P(cx + 7, 68, 94)],
   });
@@ -407,6 +413,7 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
     id: 'car',
     box: [cx + 4, cx + 10, 64.8, 70.2, 80.6, 83.6],
     color: '#f3efe6',
+    tf: carTf,
     draw: (L) => (
       <g transform={frontM(cx, 71, 80.6)}>
         {[3, 11].map((wx) => (
@@ -490,6 +497,7 @@ function LayerArt({ prims, L, hatch, intro, lift }: { prims: Prim[]; L: Layer; h
         return (
         <g key={p.key} opacity={(p.opacity ?? 1) * e.o} transform={e.y ? `translate(0 ${e.y.toFixed(2)})` : undefined}>
         <g data-lift={p.id} className="motion-safe:transition-transform motion-safe:duration-[260ms] motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]" style={{ transform: up ? 'translateY(-5px)' : 'none' }}>
+        <g transform={p.tf}>
           {p.box &&
             faces(p.box).map((f) => {
               const color = f.kind === 'top' && p.topColor ? p.topColor : p.color ?? PAPER;
@@ -504,6 +512,7 @@ function LayerArt({ prims, L, hatch, intro, lift }: { prims: Prim[]; L: Layer; h
               return <polygon key={f.kind} points={pts(f.pts)} fill={shade(color, FACE_TONE[f.kind])} stroke="rgba(22,24,27,0.5)" strokeWidth={0.7} strokeLinejoin="round" />;
             })}
           {p.draw?.(L)}
+        </g>
         </g>
         </g>
         );
@@ -531,6 +540,8 @@ export type IsoDeskProps = {
   onActive: (id: string | null) => void;
   onActivate: (obj: DeskObject, el: Element | null) => void;
   carX: number;
+  /** Where the car is heading (carX glides toward it). */
+  carGoal: number;
   onCarMove: (x: number) => void;
   /** 0 → 1 staggered entrance of the drawing. */
   intro: number;
@@ -538,11 +549,15 @@ export type IsoDeskProps = {
   keyPulse: number;
 };
 
-export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, onCarMove, intro, keyPulse }: IsoDeskProps) {
+export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, carGoal, onCarMove, intro, keyPulse }: IsoDeskProps) {
   const uid = useId().replace(/:/g, '');
   const hatch = `hatch-${uid}`;
   const svgRef = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ x0: number; car0: number; moved: boolean; id: number } | null>(null);
+  const drag = useRef<{ x0: number; car0: number; moved: boolean; id: number; v: number; t: number; last: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  // Read after mount so the server and first client render agree.
+  const [rm, setRm] = useState(false);
+  useEffect(() => setRm(prefersReduced()), []);
   // Object responses: the screen's chart builds as the render arrives and replays softly on hover;
   // the lead map's points swell on hover; the keyboard dips on hover and on each desk key.
   const flash = useFlash(keyPulse);
@@ -552,8 +567,9 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
     screen: Math.min(screenIn, 1 - 0.35 * Math.sin(Math.PI * screenHover) * (active === 'monitor' ? 1 : 0)),
     map: useTween(active === 'map' ? 1 : 0, 480),
     keys: useTween(active === 'keyboard' || flash ? 1 : 0, 140),
+    carTilt: rm ? 0 : Math.max(-7, Math.min(7, (carGoal - carX) * -0.55)),
   };
-  const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom }, lamp, carX, fx), [openTop, openBottom, lamp, carX, fx.screen, fx.map, fx.keys]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom }, lamp, carX, fx), [openTop, openBottom, lamp, carX, fx.screen, fx.map, fx.keys, fx.carTilt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pointer depth: the drawing leans a few pixels with the pointer (fine pointers only, not with reduced motion).
   const artRef = useRef<SVGGElement>(null);
@@ -582,7 +598,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
     };
   }, []);
 
-  const { viewBox, hulls } = useMemo(() => {
+  const { viewBox, hulls, artMaxX } = useMemo(() => {
     const all: Pt[] = [];
     const byId = new Map<string, Pt[]>();
     prims.forEach((p) => {
@@ -604,8 +620,30 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
     const minX = Math.min(...xs) - 16, maxX = Math.max(...xs) + 16, minY = Math.min(...ys) - 16, maxY = Math.max(...ys) + 16;
     const hulls = new Map<string, Pt[]>();
     byId.forEach((v, k) => hulls.set(k, hullOf(v)));
-    return { viewBox: [minX, minY, maxX - minX, maxY - minY] as const, hulls };
+    return { viewBox: [minX, minY, maxX - minX, maxY - minY] as const, hulls, artMaxX: Math.max(...frame.map((q) => q[0])) };
   }, [prims]);
+
+  // Scroll camera: the desk settles in (slightly pulled back and low) while it is drawn, holds while the
+  // colour arrives, then pushes in gently toward the monitor before the page moves on. Reverses on scroll up.
+  const ss = (a: number, b: number) => {
+    const t = k01((progress - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  };
+  const camIn = ss(0, 0.5);
+  const push = ss(0.8, 1);
+  const [vx, vy, vw, vh] = viewBox;
+  const mon = hulls.get('monitor');
+  const monC: Pt = mon ? [mon.reduce((a, q) => a + q[0], 0) / mon.length, mon.reduce((a, q) => a + q[1], 0) / mon.length] : [vx + vw / 2, vy + vh / 2];
+  const camS = rm ? 1 : 0.93 + 0.07 * camIn + 0.08 * push;
+  // Horizontal focus moves to the drawing's right edge, so the push-in grows the scene leftward and never crops it.
+  const fX = vx + vw / 2 + (Math.max(monC[0], artMaxX + 4) - (vx + vw / 2)) * push;
+  const fY = vy + vh / 2 + (monC[1] - (vy + vh / 2)) * push * 0.6;
+  const camY = rm ? 0 : (1 - camIn) * vh * 0.035;
+  const camTf = `translate(${fX.toFixed(2)} ${(fY + camY).toFixed(2)}) scale(${camS.toFixed(4)}) translate(${(-fX).toFixed(2)} ${(-fY).toFixed(2)})`;
+  const camRef = useRef<SVGGElement>(null);
+  const camPt = (q: Pt): Pt => [fX + (q[0] - fX) * camS, fY + camY + (q[1] - fY) * camS];
+  const camInv = `translate(${fX.toFixed(2)} ${fY.toFixed(2)}) scale(${(1 / camS).toFixed(4)}) translate(${(-fX).toFixed(2)} ${(-(fY + camY)).toFixed(2)})`;
+  const peekId = dragging ? 'car' : active;
 
   const shadeO = clamp01((progress - 0.18) / 0.25);
   const renderO = clamp01((progress - 0.58) / 0.25);
@@ -617,13 +655,15 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
   /** Pointer position along the desk's x axis, in desk units (screen → SVG → isometric x). */
   const deskX = (e: PointerEvent<SVGPathElement>) => {
     const svg = svgRef.current;
-    const m = svg?.getScreenCTM();
+    const m = (camRef.current ?? svg)?.getScreenCTM();
     if (!svg || !m) return 0;
     const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     return (pt.x * COS + pt.y * SIN) / K;
   };
+  const clampCar = (v: number) => Math.min(CAR_MAX, Math.max(CAR_MIN, v));
   const carDown = (e: PointerEvent<SVGPathElement>) => {
-    drag.current = { x0: deskX(e), car0: carX, moved: false, id: e.pointerId };
+    const x = deskX(e);
+    drag.current = { x0: x, car0: carGoal, moved: false, id: e.pointerId, v: 0, t: e.timeStamp, last: x };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
@@ -631,24 +671,49 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
   const carMove = (e: PointerEvent<SVGPathElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
-    const dx = deskX(e) - d.x0;
-    if (Math.abs(dx) > 1.5) d.moved = true;
-    if (d.moved) onCarMove(Math.min(CAR_MAX, Math.max(CAR_MIN, d.car0 + dx)));
+    const x = deskX(e);
+    const dx = x - d.x0;
+    // Velocity in desk units per ms, smoothed, for a short glide on release.
+    const dt = Math.max(1, e.timeStamp - d.t);
+    d.v = d.v * 0.6 + ((x - d.last) / dt) * 0.4;
+    d.t = e.timeStamp;
+    d.last = x;
+    if (!d.moved && Math.abs(dx) > 1.5) {
+      d.moved = true;
+      setDragging(true);
+    }
+    if (d.moved) onCarMove(clampCar(d.car0 + dx));
   };
   const carUp = (e: PointerEvent<SVGPathElement>) => {
     const d = drag.current;
     drag.current = null;
-    if (d && !d.moved) onActivate(deskObject('car')!, e.currentTarget);
+    setDragging(false);
+    if (!d) return;
+    if (!d.moved) onActivate(deskObject('car')!, e.currentTarget);
+    else if (!rm && Math.abs(d.v) > 0.02 && e.timeStamp - d.t < 80) onCarMove(clampCar(carGoal + Math.max(-14, Math.min(14, d.v * 140))));
   };
   const label = (o: DeskObject) => {
     const st = o.target === 'lamp' ? (lampOn ? ', currently on' : ', currently off') : o.target === drawer ? ', currently open' : o.target.startsWith('drawer') ? ', currently closed' : '';
     return `${o.name}: ${o.action}${st}`;
   };
   const onKey = (o: DeskObject) => (e: KeyboardEvent<SVGPathElement>) => {
-    if (o.target === 'car' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      e.preventDefault();
-      onCarMove(Math.min(CAR_MAX, Math.max(CAR_MIN, carX + (e.key === 'ArrowRight' ? 6 : -6))));
-      return;
+    if (o.target === 'car') {
+      const step = e.shiftKey ? 18 : 6;
+      const to: Record<string, number> = {
+        ArrowRight: carGoal + step,
+        ArrowUp: carGoal + step,
+        ArrowLeft: carGoal - step,
+        ArrowDown: carGoal - step,
+        PageUp: carGoal + 18,
+        PageDown: carGoal - 18,
+        Home: CAR_MIN,
+        End: CAR_MAX,
+      };
+      if (e.key in to) {
+        e.preventDefault();
+        onCarMove(clampCar(to[e.key]));
+        return;
+      }
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -657,7 +722,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
   };
 
   return (
-    <svg ref={svgRef} viewBox={viewBox.join(' ')} className="h-full w-full select-none" preserveAspectRatio="xMidYMid meet" role="group" aria-labelledby={`${uid}-t`}>
+    <svg ref={svgRef} viewBox={viewBox.join(' ')} className={`h-full w-full select-none ${dragging ? 'cursor-grabbing' : ''}`} preserveAspectRatio="xMidYMid meet" role="group" aria-labelledby={`${uid}-t`}>
       <title id={`${uid}-t`}>A business development desk, drawn in isometric. Every object is a button; the toy car can be dragged.</title>
       <defs>
         <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -673,19 +738,20 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
         </radialGradient>
       </defs>
 
+      <g ref={camRef} transform={camTf}>
       <g ref={artRef}>
       <g aria-hidden>
         <g opacity={lineO}>
-          <LayerArt prims={prims} L="line" hatch={hatch} intro={intro} lift={active} />
+          <LayerArt prims={prims} L="line" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
         </g>
         {shadeO > 0 && (
           <g opacity={shadeO * (1 - renderO)}>
-            <LayerArt prims={prims} L="shade" hatch={hatch} intro={intro} lift={active} />
+            <LayerArt prims={prims} L="shade" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
           </g>
         )}
         {renderO > 0 && (
           <g opacity={renderO}>
-            <LayerArt prims={prims} L="render" hatch={hatch} intro={intro} lift={active} />
+            <LayerArt prims={prims} L="render" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
           </g>
         )}
         {renderO > 0.3 && (
@@ -697,16 +763,22 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
       </g>
 
       {/* Callouts (large screens). */}
+      {/* Undo the camera scale here: anchors follow the camera, label boxes keep their size and stay in frame. */}
       <g ref={callRef}>
+      <g transform={camInv}>
       <g aria-hidden className="hidden lg:inline" opacity={k01((intro - 0.55) / 0.45)} style={{ fontFamily: 'var(--font-mono)' }}>
         {CALLOUTS.map((c) => {
-          const [ax, ay] = P(...c.at);
-          const lx = ax + c.dx, ly = ay + c.dy;
+          const [ax, ay] = camPt(P(...c.at));
           const w = c.text.length * 6.9 + 34;
+          const lx = Math.min(vx + vw - 6 - (c.side === 'r' ? w : 0), Math.max(vx + 6 + (c.side === 'l' ? w : 0), ax + c.dx));
+          const ly = Math.min(vy + vh - 14, Math.max(vy + 14, ay + c.dy));
+          const i = CALLOUTS.indexOf(c);
+          const at = 0.1 + i * 0.12;
+          const arrive = rm ? 1 : k01((progress - at) / 0.1);
           const on = active === c.id || (c.id === 'drawer-top' && (active === 'drawer-bottom' || active === 'cv' || active === 'casefiles'));
           const bx = c.side === 'l' ? lx - w : lx;
           return (
-            <g key={c.id} opacity={on ? 1 : 0.85}>
+            <g key={c.id} opacity={(on ? 1 : 0.85) * arrive} transform={arrive < 1 ? `translate(0 ${((1 - arrive) * 8).toFixed(2)})` : undefined}>
               <polyline points={`${ax},${ay} ${lx},${ay + c.dy * 0.6} ${lx},${ly}`} fill="none" stroke={on ? OXIDE : INK} strokeDasharray="3 4" strokeWidth={1} />
               <circle cx={ax} cy={ay} r={3.2} fill={on ? OXIDE : INK} />
               <rect x={bx} y={ly - 11} width={w} height={22} fill={on ? INK : '#f7f5f0'} stroke={INK} strokeWidth={1} />
@@ -719,6 +791,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
             </g>
           );
         })}
+      </g>
       </g>
 
       </g>
@@ -737,16 +810,36 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
           pointerEvents="none"
         />
       )}
-      {active && hulls.get(active) && DESK_PEEK[active] && (() => {
-        const h = hulls.get(active)!;
+      {/* The car's lane: a bounded track with end stops, shown while the car is hovered, focused or dragged. */}
+      {(active === 'car' || dragging) && (() => {
+        const a = P(CAR_MIN, 74.5, 77.6), b = P(CAR_MAX + 14, 74.5, 77.6);
+        const pos = P(carX + 7, 74.5, 77.6);
+        return (
+          <g key="car-lane" ref={fadeIn} aria-hidden pointerEvents="none">
+            <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={OXIDE} strokeWidth={dragging ? 2 : 1.4} strokeDasharray={dragging ? undefined : '5 4'} opacity={0.85} />
+            {[CAR_MIN, CAR_MAX + 14].map((x) => {
+              const [p1, p2] = [P(x, 72, 77.6), P(x, 77, 77.6)];
+              return <line key={x} x1={p1[0]} y1={p1[1]} x2={p2[0]} y2={p2[1]} stroke={OXIDE} strokeWidth={2} />;
+            })}
+            <circle cx={pos[0]} cy={pos[1]} r={dragging ? 4 : 3} fill={OXIDE} />
+          </g>
+        );
+      })()}
+      {peekId && hulls.get(peekId) && DESK_PEEK[peekId] && (() => {
+        const h = hulls.get(peekId)!.map(camPt);
         const top = Math.min(...h.map((q) => q[1]));
         const cx = h.reduce((a, q) => a + q[0], 0) / h.length;
-        const text = active === 'lamp' ? (lampOn ? 'Lamp · on, select to switch off' : 'Lamp · off, select to switch on') : DESK_PEEK[active];
+        const text =
+          peekId === 'lamp'
+            ? lampOn ? 'Lamp · on, select to switch off' : 'Lamp · off, select to switch on'
+            : peekId === 'car' && dragging
+              ? `Toy car · ${Math.round(((carGoal - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk`
+              : DESK_PEEK[peekId];
         const w = text.length * 6.3 + 20;
         const x = Math.min(viewBox[0] + viewBox[2] - w - 6, Math.max(viewBox[0] + 6, cx - w / 2));
         const y = Math.max(viewBox[1] + 4, top - 30);
         return (
-          <g key={`peek-${active}`} ref={fadeIn} aria-hidden pointerEvents="none" className="hidden lg:inline" style={{ fontFamily: 'var(--font-mono)' }}>
+          <g key={`peek-${peekId}`} ref={fadeIn} transform={camInv} aria-hidden pointerEvents="none" className="hidden lg:inline" style={{ fontFamily: 'var(--font-mono)' }}>
             <rect x={x} y={y} width={w} height={20} fill={INK} />
             <text x={x + 10} y={y + 13.5} fontSize={10.5} fill="#f7f5f0" letterSpacing="0.02em">
               {text}
@@ -767,8 +860,8 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
             aria-label={label(o)}
             aria-valuemin={o.target === 'car' ? CAR_MIN : undefined}
             aria-valuemax={o.target === 'car' ? CAR_MAX : undefined}
-            aria-valuenow={o.target === 'car' ? Math.round(carX) : undefined}
-            aria-valuetext={o.target === 'car' ? `${Math.round(((carX - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk` : undefined}
+            aria-valuenow={o.target === 'car' ? Math.round(carGoal) : undefined}
+            aria-valuetext={o.target === 'car' ? `${Math.round(((carGoal - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk` : undefined}
             aria-pressed={o.target === 'lamp' ? lampOn : o.target.startsWith('drawer') ? drawer === o.target : undefined}
             fill="transparent"
             className={`outline-none ${o.target === 'car' ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer'}`}
@@ -776,7 +869,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
             onPointerDown={o.target === 'car' ? carDown : undefined}
             onPointerMove={o.target === 'car' ? carMove : undefined}
             onPointerUp={o.target === 'car' ? carUp : undefined}
-            onPointerCancel={o.target === 'car' ? () => (drag.current = null) : undefined}
+            onPointerCancel={o.target === 'car' ? () => { drag.current = null; setDragging(false); } : undefined}
             onKeyDown={onKey(o)}
             onMouseEnter={() => onActive(o.id)}
             onMouseLeave={() => onActive(null)}
@@ -784,6 +877,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
             onBlur={() => onActive(null)}
           />
         ))}
+      </g>
       </g>
       </g>
     </svg>

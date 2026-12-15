@@ -48,7 +48,7 @@ export function StudioHero() {
   const [carTarget, setCarX] = useState<number>(CAR_START);
   // The car glides to where it is dragged or sent; the scene eases after the scroll.
   const carX = useDamped(carTarget, 0.3);
-  const progress = useDamped(scrollP, pinned ? 0.12 : 1);
+  const progress = useDamped(scrollP, 0.12);
   const intro = useOnce(seen, 1500);
   const opener = useRef<Element | null>(null);
   const panelOpener = useRef<Element | null>(null);
@@ -105,7 +105,8 @@ export function StudioHero() {
     };
   }, [pinned]);
 
-  // Small screens: draw it once when the drawing comes into view.
+  // Small screens (no pinning): the drawing progresses with its own passage through the viewport:
+  // 0 as its top enters the bottom of the screen, 1 once it sits in the middle. Scrolling back reverses it.
   useEffect(() => {
     if (pinned) return;
     const el = drawingRef.current;
@@ -115,21 +116,24 @@ export function StudioHero() {
       return;
     }
     let raf = 0;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      const t0 = performance.now();
-      const step = (t: number) => {
-        const k = Math.min(1, (t - t0) / 2600);
-        setProgress(k);
-        if (k < 1) raf = requestAnimationFrame(step);
-      };
-      raf = requestAnimationFrame(step);
-    }, { threshold: 0.35 });
-    io.observe(el);
+    const measure = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const start = vh * 0.98;
+      const end = vh / 2 - r.height / 2;
+      setProgress(start > end ? Math.min(1, Math.max(0, (start - r.top) / (start - end))) : 1);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
     return () => {
-      io.disconnect();
       cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
     };
   }, [pinned]);
 
@@ -307,6 +311,7 @@ export function StudioHero() {
                     onActive={setActive}
                     onActivate={activate}
                     carX={carX}
+                    carGoal={carTarget}
                     onCarMove={setCarX}
                     intro={intro}
                     keyPulse={keyPulse}
