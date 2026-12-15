@@ -5,6 +5,7 @@ import { DESK_KEYS, type DeskPanelId } from '@/data/studioDesk';
 import { education, languages, skillGroups } from '@/data/profile';
 import { REPORT_PERIOD, reportKpis } from '@/data/report';
 import { bidCategories, bidLog, inviteLog, PIPELINE_SOURCE } from '@/data/pipelineLog';
+import { prefersReduced } from './motion';
 
 /**
  * A card that opens over the desk drawing for the book stack, the pipeline papers and the
@@ -25,7 +26,17 @@ export function DeskPanel({
   const title = id === 'books' ? 'Book stack' : id === 'papers' ? 'Pipeline papers' : 'Desk keys';
 
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('h2')?.focus();
+    const el = ref.current;
+    el?.querySelector<HTMLElement>('h2')?.focus();
+    if (el && !prefersReduced() && typeof el.animate === 'function') {
+      el.animate(
+        [
+          { opacity: 0, transform: 'translateY(10px) scale(0.985)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' },
+      );
+    }
   }, [id]);
 
   const onKey = (e: KeyboardEvent) => {

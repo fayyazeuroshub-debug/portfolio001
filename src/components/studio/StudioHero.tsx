@@ -7,6 +7,7 @@ import { REPORT_PERIOD } from '@/data/report';
 import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, type DeskObject, type DeskPanelId } from '@/data/studioDesk';
 import { DeskPanel } from './DeskPanel';
 import { IsoDesk } from './IsoDesk';
+import { useDamped, useOnce, useTween } from './motion';
 import type { OsView } from './StudioOS';
 
 const StudioOS = dynamic(() => import('./StudioOS').then((m) => m.StudioOS), { ssr: false });
@@ -23,32 +24,6 @@ type DrawerId = 'drawer-top' | 'drawer-bottom';
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Ease a number toward a target (instant with reduced motion). */
-function useTween(target: number, ms = 420) {
-  const [v, setV] = useState(target);
-  const cur = useRef(target);
-  useEffect(() => {
-    if (reduced()) {
-      cur.current = target;
-      setV(target);
-      return;
-    }
-    const from = cur.current;
-    const t0 = performance.now();
-    let raf = 0;
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / ms);
-      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      cur.current = from + (target - from) * e;
-      setV(cur.current);
-      if (k < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [target, ms]);
-  return v;
-}
-
 function goToSection(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -61,20 +36,35 @@ export function StudioHero() {
   const sectionRef = useRef<HTMLElement>(null);
   const drawingRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [scrollP, setProgress] = useState(0);
+  const [seen, setSeen] = useState(false);
+  const [keyPulse, setKeyPulse] = useState(0);
   const [drawer, setDrawer] = useState<DrawerId | null>(null);
   const [lampOn, setLampOn] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
   const [os, setOs] = useState<OsView | null>(null);
   const [panel, setPanel] = useState<DeskPanelId | null>(null);
-  const [carX, setCarX] = useState<number>(CAR_START);
+  const [carTarget, setCarX] = useState<number>(CAR_START);
+  // The car glides to where it is dragged or sent; the scene eases after the scroll.
+  const carX = useDamped(carTarget, 0.3);
+  const progress = useDamped(scrollP, pinned ? 0.12 : 1);
+  const intro = useOnce(seen, 1500);
   const opener = useRef<Element | null>(null);
   const panelOpener = useRef<Element | null>(null);
 
   const openTop = useTween(drawer === 'drawer-top' ? 1 : 0, 520);
   const openBottom = useTween(drawer === 'drawer-bottom' ? 1 : 0, 520);
-  const lamp = useTween(lampOn ? 1 : 0, 360);
+  const lamp = useTween(lampOn ? 1 : 0, 650);
+
+  // Start the staggered entrance when the drawing first comes into view.
+  useEffect(() => {
+    const el = drawingRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { threshold: 0.2 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     try {
@@ -158,7 +148,7 @@ export function StudioHero() {
   const activate = (obj: DeskObject, el: Element | null) => {
     if (obj.target === 'car') {
       // A tap or Enter drives it forward; at the end of the desk it goes back to the start.
-      const next = carX >= CAR_MAX - 1 ? CAR_MIN : Math.min(CAR_MAX, carX + 12);
+      const next = carTarget >= CAR_MAX - 1 ? CAR_MIN : Math.min(CAR_MAX, carTarget + 12);
       setCarX(next);
       setAnnounce(`Toy car ${Math.round(((next - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk.`);
       return;
@@ -213,6 +203,7 @@ export function StudioHero() {
     const id = map[e.key.toLowerCase()];
     if (!id) return;
     e.preventDefault();
+    setKeyPulse((n) => n + 1);
     runObject(id);
   };
 
@@ -317,9 +308,11 @@ export function StudioHero() {
                     onActivate={activate}
                     carX={carX}
                     onCarMove={setCarX}
+                    intro={intro}
+                    keyPulse={keyPulse}
                   />
                 </div>
-                {panel && <DeskPanel id={panel} onClose={closePanel} onRun={(id) => runObject(id)} onOpenReport={() => { panelOpener.current = null; setPanel(null); opener.current = document.querySelector('[data-desk="papers"]'); setOs('overview'); }} />}
+                {panel && <DeskPanel id={panel} onClose={closePanel} onRun={(id) => { setKeyPulse((n) => n + 1); runObject(id); }} onOpenReport={() => { panelOpener.current = null; setPanel(null); opener.current = document.querySelector('[data-desk="papers"]'); setOs('overview'); }} />}
               </div>
 
               {/* Small screens: the same objects as plain buttons (also the fallback if the drawing cannot be used). */}

@@ -1,7 +1,8 @@
 'use client';
 
-import { useId, useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, type DeskObject } from '@/data/studioDesk';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, DESK_PEEK, deskObject, type DeskObject } from '@/data/studioDesk';
+import { easeOut, prefersReduced, useTween } from './motion';
 
 /**
  * The Dealflow desk as an isometric technical drawing, built from simple boxes in a 3D grid
@@ -79,7 +80,12 @@ type Prim = {
 const ns = { vectorEffect: 'non-scaling-stroke' } as const;
 const inkFor = (L: Layer) => (L === 'render' ? 'rgba(22,24,27,0.8)' : INK);
 
-function buildScene(open: { top: number; bottom: number }, lamp: number, carX = CAR_START): Prim[] {
+/** Per-object motion values (0–1) that the drawing reads. */
+type Fx = { screen: number; map: number; keys: number };
+const FX_REST: Fx = { screen: 1, map: 0, keys: 0 };
+const k01 = (v: number) => Math.min(1, Math.max(0, v));
+
+function buildScene(open: { top: number; bottom: number }, lamp: number, carX = CAR_START, fx: Fx = FX_REST): Prim[] {
   const out: Prim[] = [];
   const add = (p: Prim) => out.push(p);
 
@@ -161,7 +167,16 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
         {[
           [12, 16], [20, 22], [16, 38], [27, 44], [44, 36], [52, 42], [60, 40], [43, 16], [51, 20], [58, 14], [64, 24], [47, 25],
         ].map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r={1.2} fill={L === 'line' ? PAPER : x > 37 && y < 30 ? OXIDE : 'rgba(22,24,27,0.6)'} stroke={L === 'line' ? INK : 'none'} strokeWidth={0.8} {...ns} />
+          <circle
+            key={i}
+            cx={x}
+            cy={y}
+            r={1.2 + 1.1 * easeOut(fx.map * 1.6 - i * 0.05)}
+            fill={L === 'line' ? (fx.map > 0.5 && x > 37 && y < 30 ? INK : PAPER) : x > 37 && y < 30 ? OXIDE : 'rgba(22,24,27,0.6)'}
+            stroke={L === 'line' ? INK : 'none'}
+            strokeWidth={0.8}
+            {...ns}
+          />
         ))}
       </g>
     ),
@@ -284,13 +299,17 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
           ▸ SELECT TO OPEN
         </text>
         {[7, 5, 8, 1, 7, 4, 8, 4, 7, 8].map((b, i) => (
-          <rect key={i} x={6 + i * 5} y={32 - b * 2} width={2.4} height={b * 2} fill={L === 'line' ? PAPER : '#2a2d31'} stroke={L === 'line' ? INK : 'none'} strokeWidth={0.8} {...ns} />
+          // Bars = daily bids in the report; they rise one after another.
+          <rect key={i} x={6 + i * 5} y={32 - b * 2 * easeOut(fx.screen * 1.7 - i * 0.07)} width={2.4} height={Math.max(0.01, b * 2 * easeOut(fx.screen * 1.7 - i * 0.07))} fill={L === 'line' ? PAPER : '#2a2d31'} stroke={L === 'line' ? INK : 'none'} strokeWidth={0.8} {...ns} />
         ))}
         <polyline
           points={[13, 21, 18, 20, 23, 6, 24, 18, 10, 10].map((v, i) => `${7.2 + i * 5},${32 - v * 0.9}`).join(' ')}
           fill="none"
           stroke={L === 'line' ? INK : '#c0714f'}
           strokeWidth={1.4}
+          pathLength={1}
+          strokeDasharray="1 1"
+          strokeDashoffset={1 - k01((fx.screen - 0.3) / 0.7)}
           {...ns}
         />
       </g>
@@ -317,7 +336,7 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
     draw: (L) => (
       <g transform={topM(50, 42, 78)}>
         {[0, 1, 2, 3].map((r) => (
-          <line key={r} x1={2} y1={2.2 + r * 2.6} x2={44} y2={2.2 + r * 2.6} stroke={inkFor(L)} strokeDasharray="1.6 0.9" strokeWidth={1.4} opacity={0.55} {...ns} />
+          <line key={r} x1={2} y1={2.2 + r * 2.6 + fx.keys * 0.35} x2={44} y2={2.2 + r * 2.6 + fx.keys * 0.35} stroke={fx.keys > 0.5 && L !== 'line' ? OXIDE : inkFor(L)} strokeDasharray="1.6 0.9" strokeWidth={1.4} opacity={0.55 + 0.35 * fx.keys} {...ns} />
         ))}
       </g>
     ),
@@ -391,7 +410,10 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
     draw: (L) => (
       <g transform={frontM(cx, 71, 80.6)}>
         {[3, 11].map((wx) => (
-          <circle key={wx} cx={wx} cy={3} r={1.7} fill={L === 'line' ? PAPER : INK} stroke={INK} strokeWidth={0.9} {...ns} />
+          <g key={wx}>
+            <circle cx={wx} cy={3} r={1.7} fill={L === 'line' ? PAPER : INK} stroke={INK} strokeWidth={0.9} {...ns} />
+            <line x1={wx} y1={3} x2={wx + 1.3 * Math.cos(cx / 2.2)} y2={3 + 1.3 * Math.sin(cx / 2.2)} stroke={L === 'line' ? INK : '#d8d2c6'} strokeWidth={0.7} {...ns} />
+          </g>
         ))}
         <circle cx={0.8} cy={1} r={0.5} fill={L === 'line' ? INK : '#ffd9a3'} />
       </g>
@@ -452,11 +474,22 @@ function hullOf(points: Pt[]): Pt[] {
 const FACE_TONE: Record<Kind, number> = { top: 0, front: 0.1, right: 0.24 };
 const SHADE_ALPHA: Record<Kind, number> = { top: 0.035, front: 0.11, right: 0.2 };
 
-function LayerArt({ prims, L, hatch }: { prims: Prim[]; L: Layer; hatch: string }) {
+/** Entrance: each part drops in and fades up, back to front (index order). */
+function enter(i: number, n: number, intro: number) {
+  if (intro >= 1) return { o: 1, y: 0 };
+  const k = easeOut((intro - (i / n) * 0.62) / 0.38);
+  return { o: k, y: (1 - k) * -14 };
+}
+
+function LayerArt({ prims, L, hatch, intro, lift }: { prims: Prim[]; L: Layer; hatch: string; intro: number; lift: string | null }) {
   return (
     <>
-      {prims.map((p) => (
-        <g key={p.key} opacity={p.opacity}>
+      {prims.map((p, i) => {
+        const e = enter(i, prims.length, intro);
+        const up = !!p.id && p.id === lift;
+        return (
+        <g key={p.key} opacity={(p.opacity ?? 1) * e.o} transform={e.y ? `translate(0 ${e.y.toFixed(2)})` : undefined}>
+        <g data-lift={p.id} className="motion-safe:transition-transform motion-safe:duration-[260ms] motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]" style={{ transform: up ? 'translateY(-5px)' : 'none' }}>
           {p.box &&
             faces(p.box).map((f) => {
               const color = f.kind === 'top' && p.topColor ? p.topColor : p.color ?? PAPER;
@@ -472,7 +505,9 @@ function LayerArt({ prims, L, hatch }: { prims: Prim[]; L: Layer; hatch: string 
             })}
           {p.draw?.(L)}
         </g>
-      ))}
+        </g>
+        );
+      })}
     </>
   );
 }
@@ -497,14 +532,55 @@ export type IsoDeskProps = {
   onActivate: (obj: DeskObject, el: Element | null) => void;
   carX: number;
   onCarMove: (x: number) => void;
+  /** 0 → 1 staggered entrance of the drawing. */
+  intro: number;
+  /** Changes each time a desk key is pressed, so the keyboard dips. */
+  keyPulse: number;
 };
 
-export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, onCarMove }: IsoDeskProps) {
+export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, onCarMove, intro, keyPulse }: IsoDeskProps) {
   const uid = useId().replace(/:/g, '');
   const hatch = `hatch-${uid}`;
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x0: number; car0: number; moved: boolean; id: number } | null>(null);
-  const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom }, lamp, carX), [openTop, openBottom, lamp, carX]);
+  // Object responses: the screen's chart builds as the render arrives and replays softly on hover;
+  // the lead map's points swell on hover; the keyboard dips on hover and on each desk key.
+  const flash = useFlash(keyPulse);
+  const screenIn = k01((progress - 0.45) / 0.45);
+  const screenHover = useTween(active === 'monitor' ? 1 : 0, 520);
+  const fx: Fx = {
+    screen: Math.min(screenIn, 1 - 0.35 * Math.sin(Math.PI * screenHover) * (active === 'monitor' ? 1 : 0)),
+    map: useTween(active === 'map' ? 1 : 0, 480),
+    keys: useTween(active === 'keyboard' || flash ? 1 : 0, 140),
+  };
+  const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom }, lamp, carX, fx), [openTop, openBottom, lamp, carX, fx.screen, fx.map, fx.keys]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pointer depth: the drawing leans a few pixels with the pointer (fine pointers only, not with reduced motion).
+  const artRef = useRef<SVGGElement>(null);
+  const callRef = useRef<SVGGElement>(null);
+  useEffect(() => {
+    if (prefersReduced() || !window.matchMedia('(pointer: fine)').matches) return;
+    let tx = 0, ty = 0, x = 0, y = 0, raf = 0;
+    const tick = () => {
+      x += (tx - x) * 0.08;
+      y += (ty - y) * 0.08;
+      artRef.current?.setAttribute('transform', `translate(${(x * 7).toFixed(2)} ${(y * 5).toFixed(2)})`);
+      callRef.current?.setAttribute('transform', `translate(${(x * 12).toFixed(2)} ${(y * 8).toFixed(2)})`);
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.001 ? requestAnimationFrame(tick) : 0;
+    };
+    const onMove = (e: globalThis.PointerEvent) => {
+      const r = svgRef.current?.getBoundingClientRect();
+      if (!r || r.bottom < 0 || r.top > window.innerHeight) return;
+      tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+      ty = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
 
   const { viewBox, hulls } = useMemo(() => {
     const all: Pt[] = [];
@@ -597,30 +673,32 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
         </radialGradient>
       </defs>
 
+      <g ref={artRef}>
       <g aria-hidden>
         <g opacity={lineO}>
-          <LayerArt prims={prims} L="line" hatch={hatch} />
+          <LayerArt prims={prims} L="line" hatch={hatch} intro={intro} lift={active} />
         </g>
         {shadeO > 0 && (
           <g opacity={shadeO * (1 - renderO)}>
-            <LayerArt prims={prims} L="shade" hatch={hatch} />
+            <LayerArt prims={prims} L="shade" hatch={hatch} intro={intro} lift={active} />
           </g>
         )}
         {renderO > 0 && (
           <g opacity={renderO}>
-            <LayerArt prims={prims} L="render" hatch={hatch} />
+            <LayerArt prims={prims} L="render" hatch={hatch} intro={intro} lift={active} />
           </g>
         )}
         {renderO > 0.3 && (
           <g opacity={(renderO - 0.3) * 0.6}>
             {/* Ink edges over the colour, so the render keeps its drawn character. */}
-            <LayerArt prims={prims.filter((p) => p.box)} L="line" hatch={hatch} />
+            <LayerArt prims={prims.filter((p) => p.box)} L="line" hatch={hatch} intro={intro} lift={active} />
           </g>
         )}
       </g>
 
       {/* Callouts (large screens). */}
-      <g aria-hidden className="hidden lg:inline" style={{ fontFamily: 'var(--font-mono)' }}>
+      <g ref={callRef}>
+      <g aria-hidden className="hidden lg:inline" opacity={k01((intro - 0.55) / 0.45)} style={{ fontFamily: 'var(--font-mono)' }}>
         {CALLOUTS.map((c) => {
           const [ax, ay] = P(...c.at);
           const lx = ax + c.dx, ly = ay + c.dy;
@@ -643,10 +721,39 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
         })}
       </g>
 
-      {/* Highlight of the hovered or focused object. */}
+      </g>
+
+      {/* Highlight of the hovered or focused object (fades in), plus a one-line peek beside it. */}
       {active && hulls.get(active) && (
-        <polygon aria-hidden points={pts(hulls.get(active)!)} fill="rgba(154,58,32,0.08)" stroke={OXIDE} strokeWidth={2.4} strokeDasharray="6 4" pointerEvents="none" />
+        <polygon
+          key={active}
+          ref={fadeIn}
+          aria-hidden
+          points={pts(hulls.get(active)!)}
+          fill="rgba(154,58,32,0.08)"
+          stroke={OXIDE}
+          strokeWidth={2.4}
+          strokeDasharray="6 4"
+          pointerEvents="none"
+        />
       )}
+      {active && hulls.get(active) && DESK_PEEK[active] && (() => {
+        const h = hulls.get(active)!;
+        const top = Math.min(...h.map((q) => q[1]));
+        const cx = h.reduce((a, q) => a + q[0], 0) / h.length;
+        const text = active === 'lamp' ? (lampOn ? 'Lamp · on, select to switch off' : 'Lamp · off, select to switch on') : DESK_PEEK[active];
+        const w = text.length * 6.3 + 20;
+        const x = Math.min(viewBox[0] + viewBox[2] - w - 6, Math.max(viewBox[0] + 6, cx - w / 2));
+        const y = Math.max(viewBox[1] + 4, top - 30);
+        return (
+          <g key={`peek-${active}`} ref={fadeIn} aria-hidden pointerEvents="none" className="hidden lg:inline" style={{ fontFamily: 'var(--font-mono)' }}>
+            <rect x={x} y={y} width={w} height={20} fill={INK} />
+            <text x={x + 10} y={y + 13.5} fontSize={10.5} fill="#f7f5f0" letterSpacing="0.02em">
+              {text}
+            </text>
+          </g>
+        );
+      })()}
 
       {/* The buttons: invisible hulls, small objects last so they sit on top. */}
       <g>
@@ -678,8 +785,31 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
           />
         ))}
       </g>
+      </g>
     </svg>
   );
+}
+
+/** Fade an SVG element in when it mounts (skipped with reduced motion). */
+function fadeIn(el: SVGElement | null) {
+  if (!el || prefersReduced() || typeof el.animate !== 'function') return;
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+}
+
+/** True for a moment each time `pulse` changes (not on first render). */
+function useFlash(pulse: number, ms = 170) {
+  const [on, setOn] = useState(false);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    setOn(true);
+    const t = setTimeout(() => setOn(false), ms);
+    return () => clearTimeout(t);
+  }, [pulse, ms]);
+  return on;
 }
 
 function clamp01(v: number) {

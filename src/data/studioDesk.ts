@@ -36,6 +36,25 @@ export type DeskObject = {
   inside?: 'drawer-top' | 'drawer-bottom';
 };
 
+/** One verified line shown beside an object on hover or focus (large screens). */
+export const DESK_PEEK: Record<string, string> = {
+  monitor: 'Portfolio overview · EurosHub, Sep 2024 – Present',
+  lamp: 'Lamp',
+  calendar: 'Report · 15–27 Aug 2026 · 59 bids, 160+ follow-ups',
+  map: 'Services · lead research to follow-up',
+  folio: 'Process · from job post to client conversation',
+  keyboard: 'Desk keys · M  B  P  L  D  ← →',
+  notebook: 'Notes · saved in this browser only',
+  card: 'Contact · email, phone, LinkedIn',
+  books: 'Skills · education · languages (from the CV)',
+  papers: 'Bidding log · 760 bids, 20 Jan – 1 Oct 2026',
+  car: 'Toy car · drag it, or use ← →',
+  'drawer-top': 'Top drawer · the CV folder',
+  'drawer-bottom': 'Bottom drawer · the case files',
+  cv: 'CV folder · experience, skills, download',
+  casefiles: 'Case files · work with its evidence',
+};
+
 export const DESK_OBJECTS: DeskObject[] = [
   { id: 'monitor', key: 'A', name: 'Monitor', action: 'Open the portfolio overview', target: 'home' },
   { id: 'calendar', key: 'B', name: 'Calendar', action: 'Open the verified report', target: 'overview' },
