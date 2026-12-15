@@ -13,7 +13,7 @@ import type { OsView } from './StudioOS';
 const StudioOS = dynamic(() => import('./StudioOS').then((m) => m.StudioOS), { ssr: false });
 
 const LAMP_KEY = 'studio:lamp';
-const PIN_QUERY = '(min-width: 1024px) and (min-height: 680px)';
+const PIN_QUERY = '(min-width: 1024px) and (min-height: 560px)';
 const STAGES = [
   { n: '01', label: 'Line', at: 0 },
   { n: '02', label: 'Shade', at: 0.45 },
@@ -294,7 +294,7 @@ export function StudioHero() {
             <div className="grid min-h-0 flex-1 lg:grid-cols-12">
               {/* Left column: who, what, two actions */}
               <div
-                className="flex flex-col justify-between gap-10 border-st-line px-5 pb-8 pt-10 md:px-10 lg:col-span-5 lg:border-r lg:py-10"
+                className="flex flex-col justify-between gap-10 border-st-line px-5 pb-8 pt-10 md:px-10 lg:col-span-5 lg:border-r lg:py-10 lg:[@media(max-height:760px)]:gap-4 lg:[@media(max-height:760px)]:py-6"
                 style={leftK > 0 ? { opacity: 1 - leftK, transform: `translateX(${(-100 * leftK).toFixed(1)}px)`, visibility: leftK >= 1 ? 'hidden' : undefined } : undefined}
               >
                 <div>
@@ -310,7 +310,7 @@ export function StudioHero() {
                       Open to new roles
                     </span>
                   </p>
-                  <h1 id="hero-title" className="mt-7 font-name text-[clamp(3rem,6vw,6.2rem)] font-extrabold leading-[0.9] tracking-[-0.035em]">
+                  <h1 id="hero-title" className="mt-7 font-name text-[clamp(3rem,6vw,6.2rem)] lg:[@media(max-height:760px)]:mt-4 lg:[@media(max-height:760px)]:text-[clamp(2.75rem,5vw,4.75rem)] font-extrabold leading-[0.9] tracking-[-0.035em]">
                     <span className="block overflow-hidden pb-1">
                       <span className="hero-rise block">Muhammad</span>
                     </span>
@@ -318,11 +318,11 @@ export function StudioHero() {
                       <span className="hero-rise block [animation-delay:120ms]">Fayyaz</span>
                     </span>
                   </h1>
-                  <p className="mt-5 font-mono text-xs uppercase tracking-[0.16em] text-st-oxide">Business development · Upwork operations</p>
-                  <p className="mt-6 max-w-md text-[16px] leading-relaxed text-st-mute">
+                  <p className="mt-5 font-mono text-xs uppercase tracking-[0.16em] text-st-oxide lg:[@media(max-height:760px)]:mt-3">Business development · Upwork operations</p>
+                  <p className="mt-6 max-w-md text-[16px] leading-relaxed text-st-mute lg:[@media(max-height:760px)]:mt-3">
                     From job post to <em className="font-display text-st-ink">client conversation</em>: lead research, qualification, tailored proposals and steady follow-up, run as one pipeline.
                   </p>
-                  <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <div className="mt-8 flex flex-wrap items-center gap-3 lg:[@media(max-height:760px)]:mt-5">
                     <button
                       type="button"
                       onClick={(e) => activate(deskObject('monitor')!, e.currentTarget)}
@@ -341,7 +341,7 @@ export function StudioHero() {
                     </a>
                   </div>
                 </div>
-                <dl className="grid grid-cols-3 gap-4 border-t border-st-line pt-5 font-mono text-[10px] uppercase tracking-wider text-st-mute">
+                <dl className="grid grid-cols-3 gap-4 border-t border-st-line pt-5 font-mono lg:[@media(max-height:760px)]:pt-3 text-[10px] uppercase tracking-wider text-st-mute">
                   {[
                     ['Experience', careerLabel],
                     ['Now', 'EurosHub'],
