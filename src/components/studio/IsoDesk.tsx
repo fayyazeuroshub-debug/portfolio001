@@ -293,7 +293,7 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
     color: '#24272b',
     draw: (L) => (
       <g transform={frontM(38, 20, 128)}>
-        <rect x={2} y={2} width={60} height={34} fill={L === 'render' ? '#f7f5f0' : PAPER} stroke={inkFor(L)} strokeWidth={1} {...ns} />
+        <rect data-screen="" x={2} y={2} width={60} height={34} fill={L === 'render' ? '#f7f5f0' : PAPER} stroke={inkFor(L)} strokeWidth={1} {...ns} />
         <text x={5} y={8} fontSize={3.6} fill={inkFor(L)} style={{ fontFamily: 'var(--font-display)' }}>
           Dealflow OS
         </text>
@@ -531,6 +531,8 @@ const CALLOUTS: { id: string; letter: string; text: string; at: [number, number,
 
 export type IsoDeskProps = {
   progress: number;
+  /** Drawing stage, eased: 0 line, 1 shade, 2 render (fractions while it crossfades). */
+  stageT: number;
   openTop: number;
   openBottom: number;
   lamp: number;
@@ -549,7 +551,7 @@ export type IsoDeskProps = {
   keyPulse: number;
 };
 
-export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, carGoal, onCarMove, intro, keyPulse }: IsoDeskProps) {
+export function IsoDesk({ progress, stageT, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, carGoal, onCarMove, intro, keyPulse }: IsoDeskProps) {
   const uid = useId().replace(/:/g, '');
   const hatch = `hatch-${uid}`;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -561,13 +563,13 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
   // Object responses: the screen's chart builds as the render arrives and replays softly on hover;
   // the lead map's points swell on hover; the keyboard dips on hover and on each desk key.
   const flash = useFlash(keyPulse);
-  const screenIn = k01((progress - 0.45) / 0.45);
+  const screenIn = Math.min(k01(stageT - 1), k01((progress - 0.6) / 0.15));
   const screenHover = useTween(active === 'monitor' ? 1 : 0, 520);
   const fx: Fx = {
     screen: Math.min(screenIn, 1 - 0.35 * Math.sin(Math.PI * screenHover) * (active === 'monitor' ? 1 : 0)),
     map: useTween(active === 'map' ? 1 : 0, 480),
     keys: useTween(active === 'keyboard' || flash ? 1 : 0, 140),
-    carTilt: rm ? 0 : Math.max(-7, Math.min(7, (carGoal - carX) * -0.55)),
+    carTilt: 0,
   };
   const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom }, lamp, carX, fx), [openTop, openBottom, lamp, carX, fx.screen, fx.map, fx.keys, fx.carTilt]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -598,7 +600,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
     };
   }, []);
 
-  const { viewBox, hulls, artMaxX } = useMemo(() => {
+  const { viewBox, hulls } = useMemo(() => {
     const all: Pt[] = [];
     const byId = new Map<string, Pt[]>();
     prims.forEach((p) => {
@@ -620,33 +622,18 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
     const minX = Math.min(...xs) - 16, maxX = Math.max(...xs) + 16, minY = Math.min(...ys) - 16, maxY = Math.max(...ys) + 16;
     const hulls = new Map<string, Pt[]>();
     byId.forEach((v, k) => hulls.set(k, hullOf(v)));
-    return { viewBox: [minX, minY, maxX - minX, maxY - minY] as const, hulls, artMaxX: Math.max(...frame.map((q) => q[0])) };
+    return { viewBox: [minX, minY, maxX - minX, maxY - minY] as const, hulls };
   }, [prims]);
 
-  // Scroll camera: the desk settles in (slightly pulled back and low) while it is drawn, holds while the
-  // colour arrives, then pushes in gently toward the monitor before the page moves on. Reverses on scroll up.
-  const ss = (a: number, b: number) => {
-    const t = k01((progress - a) / (b - a));
-    return t * t * (3 - 2 * t);
-  };
-  const camIn = ss(0, 0.5);
-  const push = ss(0.8, 1);
   const [vx, vy, vw, vh] = viewBox;
-  const mon = hulls.get('monitor');
-  const monC: Pt = mon ? [mon.reduce((a, q) => a + q[0], 0) / mon.length, mon.reduce((a, q) => a + q[1], 0) / mon.length] : [vx + vw / 2, vy + vh / 2];
-  const camS = rm ? 1 : 0.93 + 0.07 * camIn + 0.08 * push;
-  // Horizontal focus moves to the drawing's right edge, so the push-in grows the scene leftward and never crops it.
-  const fX = vx + vw / 2 + (Math.max(monC[0], artMaxX + 4) - (vx + vw / 2)) * push;
-  const fY = vy + vh / 2 + (monC[1] - (vy + vh / 2)) * push * 0.6;
-  const camY = rm ? 0 : (1 - camIn) * vh * 0.035;
-  const camTf = `translate(${fX.toFixed(2)} ${(fY + camY).toFixed(2)}) scale(${camS.toFixed(4)}) translate(${(-fX).toFixed(2)} ${(-fY).toFixed(2)})`;
   const camRef = useRef<SVGGElement>(null);
-  const camPt = (q: Pt): Pt => [fX + (q[0] - fX) * camS, fY + camY + (q[1] - fY) * camS];
-  const camInv = `translate(${fX.toFixed(2)} ${fY.toFixed(2)}) scale(${(1 / camS).toFixed(4)}) translate(${(-fX).toFixed(2)} ${(-(fY + camY)).toFixed(2)})`;
   const peekId = dragging ? 'car' : active;
 
-  const shadeO = clamp01((progress - 0.18) / 0.25);
-  const renderO = clamp01((progress - 0.58) / 0.25);
+  // Stages switch at scroll thresholds and crossfade over a fixed time (stageT is already eased).
+  const shadeO = clamp01(stageT);
+  const renderO = clamp01(stageT - 1);
+  // Labels show from the start and fade out as the shading takes over (40–50% of the pinned scroll).
+  const calloutO = 1 - clamp01((progress - 0.4) / 0.1);
   const lineO = 1 - 0.7 * renderO;
 
   const area = (h: Pt[]) => Math.abs(h.reduce((a, q, i) => { const n = h[(i + 1) % h.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
@@ -690,7 +677,6 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
     setDragging(false);
     if (!d) return;
     if (!d.moved) onActivate(deskObject('car')!, e.currentTarget);
-    else if (!rm && Math.abs(d.v) > 0.02 && e.timeStamp - d.t < 80) onCarMove(clampCar(carGoal + Math.max(-14, Math.min(14, d.v * 140))));
   };
   const label = (o: DeskObject) => {
     const st = o.target === 'lamp' ? (lampOn ? ', currently on' : ', currently off') : o.target === drawer ? ', currently open' : o.target.startsWith('drawer') ? ', currently closed' : '';
@@ -698,7 +684,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
   };
   const onKey = (o: DeskObject) => (e: KeyboardEvent<SVGPathElement>) => {
     if (o.target === 'car') {
-      const step = e.shiftKey ? 18 : 6;
+      const step = e.shiftKey ? 18 : 4;
       const to: Record<string, number> = {
         ArrowRight: carGoal + step,
         ArrowUp: carGoal + step,
@@ -738,7 +724,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
         </radialGradient>
       </defs>
 
-      <g ref={camRef} transform={camTf}>
+      <g ref={camRef}>
       <g ref={artRef}>
       <g aria-hidden>
         <g opacity={lineO}>
@@ -765,20 +751,17 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
       {/* Callouts (large screens). */}
       {/* Undo the camera scale here: anchors follow the camera, label boxes keep their size and stay in frame. */}
       <g ref={callRef}>
-      <g transform={camInv}>
-      <g aria-hidden className="hidden lg:inline" opacity={k01((intro - 0.55) / 0.45)} style={{ fontFamily: 'var(--font-mono)' }}>
+      <g>
+      <g aria-hidden className="hidden lg:inline" opacity={k01((intro - 0.55) / 0.45) * calloutO} visibility={calloutO <= 0 ? 'hidden' : undefined} style={{ fontFamily: 'var(--font-mono)' }}>
         {CALLOUTS.map((c) => {
-          const [ax, ay] = camPt(P(...c.at));
+          const [ax, ay] = P(...c.at);
           const w = c.text.length * 6.9 + 34;
           const lx = Math.min(vx + vw - 6 - (c.side === 'r' ? w : 0), Math.max(vx + 6 + (c.side === 'l' ? w : 0), ax + c.dx));
           const ly = Math.min(vy + vh - 14, Math.max(vy + 14, ay + c.dy));
-          const i = CALLOUTS.indexOf(c);
-          const at = 0.1 + i * 0.12;
-          const arrive = rm ? 1 : k01((progress - at) / 0.1);
           const on = active === c.id || (c.id === 'drawer-top' && (active === 'drawer-bottom' || active === 'cv' || active === 'casefiles'));
           const bx = c.side === 'l' ? lx - w : lx;
           return (
-            <g key={c.id} opacity={(on ? 1 : 0.85) * arrive} transform={arrive < 1 ? `translate(0 ${((1 - arrive) * 8).toFixed(2)})` : undefined}>
+            <g key={c.id} opacity={on ? 1 : 0.85}>
               <polyline points={`${ax},${ay} ${lx},${ay + c.dy * 0.6} ${lx},${ly}`} fill="none" stroke={on ? OXIDE : INK} strokeDasharray="3 4" strokeWidth={1} />
               <circle cx={ax} cy={ay} r={3.2} fill={on ? OXIDE : INK} />
               <rect x={bx} y={ly - 11} width={w} height={22} fill={on ? INK : '#f7f5f0'} stroke={INK} strokeWidth={1} />
@@ -826,7 +809,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
         );
       })()}
       {peekId && hulls.get(peekId) && DESK_PEEK[peekId] && (() => {
-        const h = hulls.get(peekId)!.map(camPt);
+        const h = hulls.get(peekId)!;
         const top = Math.min(...h.map((q) => q[1]));
         const cx = h.reduce((a, q) => a + q[0], 0) / h.length;
         const text =
@@ -839,7 +822,7 @@ export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, a
         const x = Math.min(viewBox[0] + viewBox[2] - w - 6, Math.max(viewBox[0] + 6, cx - w / 2));
         const y = Math.max(viewBox[1] + 4, top - 30);
         return (
-          <g key={`peek-${peekId}`} ref={fadeIn} transform={camInv} aria-hidden pointerEvents="none" className="hidden lg:inline" style={{ fontFamily: 'var(--font-mono)' }}>
+          <g key={`peek-${peekId}`} ref={fadeIn} aria-hidden pointerEvents="none" className="hidden lg:inline" style={{ fontFamily: 'var(--font-mono)' }}>
             <rect x={x} y={y} width={w} height={20} fill={INK} />
             <text x={x + 10} y={y + 13.5} fontSize={10.5} fill="#f7f5f0" letterSpacing="0.02em">
               {text}

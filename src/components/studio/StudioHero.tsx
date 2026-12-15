@@ -16,10 +16,18 @@ const LAMP_KEY = 'studio:lamp';
 const PIN_QUERY = '(min-width: 1024px) and (min-height: 680px)';
 const STAGES = [
   { n: '01', label: 'Line', at: 0 },
-  { n: '02', label: 'Shade', at: 0.42 },
-  { n: '03', label: 'Render', at: 1 },
+  { n: '02', label: 'Shade', at: 0.45 },
+  { n: '03', label: 'Render', at: 0.62 },
 ] as const;
-const stageOf = (p: number) => (p < 0.3 ? 0 : p < 0.7 ? 1 : 2);
+// Scroll thresholds for the stages (share of the pinned scroll). Past them the stage crossfades over STAGE_MS.
+const stageOf = (p: number) => (p < 0.34 ? 0 : p < 0.6 ? 1 : 2);
+const STAGE_MS = 700;
+/** One tap moves the car about a fifth of its lane. */
+const CAR_STEP = 14;
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 type DrawerId = 'drawer-top' | 'drawer-bottom';
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,7 +56,8 @@ export function StudioHero() {
   const [carTarget, setCarX] = useState<number>(CAR_START);
   // The car glides to where it is dragged or sent; the scene eases after the scroll.
   const carX = useDamped(carTarget, 0.3);
-  const progress = useDamped(scrollP, 0.12);
+  // Scroll-linked values trail the scroll position slightly (about a second to settle), like a scrubbed timeline.
+  const progress = useDamped(scrollP, 0.06);
   const intro = useOnce(seen, 1500);
   const opener = useRef<Element | null>(null);
   const panelOpener = useRef<Element | null>(null);
@@ -138,6 +147,56 @@ export function StudioHero() {
   }, [pinned]);
 
   const stage = stageOf(progress);
+  const stageT = useTween(stage, STAGE_MS);
+
+  // Large screens, last part of the pin: the text column and bottom bar step aside and the drawing zooms
+  // into the monitor until its screen fills the frame. Skipped with reduced motion.
+  const [rm, setRm] = useState(false);
+  useEffect(() => setRm(reduced()), []);
+  const zoomOn = pinned && !rm;
+  const zk = zoomOn ? smooth(0.65, 0.85, progress) : 0;
+  const leftK = zoomOn ? smooth(0.65, 0.8, progress) : 0;
+  const barK = zoomOn ? smooth(0.62, 0.7, progress) : 0;
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [geo, setGeo] = useState<{ cx: number; cy: number; tx: number; ty: number; s: number } | null>(null);
+  useEffect(() => {
+    if (!zoomOn) return;
+    // Measure the monitor screen and the frame with the zoom removed, in the drawing column's own pixels.
+    const measure = () => {
+      const box = drawingRef.current, frame = frameRef.current;
+      const scr = box?.querySelector('[data-screen]');
+      if (!box || !frame || !scr) return;
+      const prev = box.style.transform;
+      box.style.transform = 'none';
+      const b = box.getBoundingClientRect(), r = scr.getBoundingClientRect(), f = frame.getBoundingClientRect();
+      box.style.transform = prev;
+      if (!r.width || !r.height) return;
+      setGeo({
+        cx: r.left - b.left + r.width / 2,
+        cy: r.top - b.top + r.height / 2,
+        tx: f.left - b.left + f.width / 2,
+        ty: f.top - b.top + f.height / 2,
+        s: Math.min(5, (f.width * 0.92) / r.width, (f.height * 0.9) / r.height),
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+    // Re-measured when the zoom begins, after the entrance animation has settled.
+  }, [zoomOn, zk > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zoomStyle: React.CSSProperties | undefined =
+    zk > 0 && geo
+      ? (() => {
+          const sc = 1 + (geo.s - 1) * zk;
+          const x = geo.cx + (geo.tx - geo.cx) * zk - sc * geo.cx;
+          const y = geo.cy + (geo.ty - geo.cy) * zk - sc * geo.cy;
+          return { transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${sc.toFixed(4)})`, transformOrigin: '0 0', zIndex: 5 };
+        })()
+      : undefined;
+  // A panel would be magnified with the scene, so close it once the zoom starts.
+  useEffect(() => {
+    if (zk > 0.02) setPanel(null);
+  }, [zk > 0.02]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goToStage = (i: number) => {
     const target = STAGES[i].at;
@@ -151,8 +210,10 @@ export function StudioHero() {
 
   const activate = (obj: DeskObject, el: Element | null) => {
     if (obj.target === 'car') {
-      // A tap or Enter drives it forward; at the end of the desk it goes back to the start.
-      const next = carTarget >= CAR_MAX - 1 ? CAR_MIN : Math.min(CAR_MAX, carTarget + 12);
+      // A tap or Enter drives it forward one step; at the far end it backs up one step. Taps while it is
+      // still moving are ignored.
+      if (Math.abs(carX - carTarget) > 0.6) return;
+      const next = carTarget >= CAR_MAX - 0.5 ? Math.max(CAR_MIN, carTarget - CAR_STEP) : Math.min(CAR_MAX, carTarget + CAR_STEP);
       setCarX(next);
       setAnnounce(`Toy car ${Math.round(((next - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk.`);
       return;
@@ -223,8 +284,8 @@ export function StudioHero() {
 
   return (
     <>
-      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} className={`relative text-st-ink ${pinned ? 'h-[300vh]' : ''}`}>
-        <div className={pinned ? 'sticky top-[65px] h-[calc(100svh-65px)]' : ''}>
+      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-65px)]' : ''}`}>
+        <div ref={frameRef} className={pinned ? 'sticky top-[65px] h-[calc(100svh-65px)] overflow-hidden' : ''}>
           <div className="relative mx-auto flex h-full max-w-[1440px] flex-col border-x border-st-line">
             {/* Drafting marks */}
             <span aria-hidden className={`${plus} -left-1.5 -top-1.5`} />
@@ -234,7 +295,10 @@ export function StudioHero() {
 
             <div className="grid min-h-0 flex-1 lg:grid-cols-12">
               {/* Left column: who, what, two actions */}
-              <div className="flex flex-col justify-between gap-10 border-st-line px-5 pb-8 pt-10 md:px-10 lg:col-span-5 lg:border-r lg:py-10">
+              <div
+                className="flex flex-col justify-between gap-10 border-st-line px-5 pb-8 pt-10 md:px-10 lg:col-span-5 lg:border-r lg:py-10"
+                style={leftK > 0 ? { opacity: 1 - leftK, transform: `translateX(${(-100 * leftK).toFixed(1)}px)`, visibility: leftK >= 1 ? 'hidden' : undefined } : undefined}
+              >
                 <div>
                   <p className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em]">
                     <span>
@@ -294,7 +358,7 @@ export function StudioHero() {
               </div>
 
               {/* Right column: the drawing */}
-              <div ref={drawingRef} className={`relative min-h-0 lg:col-span-7 ${pinned ? '' : 'aspect-[10/9] border-t border-st-line lg:aspect-auto lg:border-t-0'}`}>
+              <div ref={drawingRef} style={zoomStyle} className={`relative min-h-0 lg:col-span-7 ${pinned ? '' : 'aspect-[10/9] border-t border-st-line lg:aspect-auto lg:border-t-0'}`}>
                 <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(22,24,27,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(22,24,27,0.045)_1px,transparent_1px)] bg-[size:32px_32px]" />
                 <p className="absolute left-4 top-4 z-10 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute md:left-6 md:top-5">
                   Fig. 01 · Desk, isometric · {STAGES[stage].label}
@@ -302,6 +366,7 @@ export function StudioHero() {
                 <div className="absolute inset-0 px-2 pb-2 pt-10 md:px-6">
                   <IsoDesk
                     progress={progress}
+                    stageT={stageT}
                     openTop={openTop}
                     openBottom={openBottom}
                     lamp={lamp}
@@ -342,7 +407,10 @@ export function StudioHero() {
             </div>
 
             {/* Bottom bar: render stages, hint, scroll cue */}
-            <div className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] md:px-10">
+            <div
+              className="relative z-10 flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line bg-st-paper px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] md:px-10"
+              style={barK > 0 ? { opacity: 1 - barK, visibility: barK >= 1 ? 'hidden' : undefined } : undefined}
+            >
               <ol className="flex items-center gap-1" aria-label="Drawing stages">
                 {STAGES.map((s, i) => (
                   <li key={s.n}>
