@@ -1,0 +1,14 @@
+node_modules/
+.next/
+*.tsbuildinfo
+/*.pdf
+/*.docx
+.env*
+.claude/settings.local.json
+
+# Private: never publish
+/.claude/
+/Rao Ali/
+/3D-PORTFOLIO-PROMPT.md
+/CLAUDE_RESUME.md
+/docs/RAO_ALI_*.md

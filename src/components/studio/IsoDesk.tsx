@@ -1,0 +1,687 @@
+'use client';
+
+import { useId, useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, type DeskObject } from '@/data/studioDesk';
+
+/**
+ * The Dealflow desk as an isometric technical drawing, built from simple boxes in a 3D grid
+ * (units ≈ cm) and projected to 2D. Three stacked layers share one viewBox:
+ *   Line   — paper-filled faces with ink edges (hidden lines are covered)
+ *   Shade  — translucent tone per face orientation, hatching on the dark side
+ *   Render — full colour
+ * Scroll progress cross-fades them. Invisible hull paths over each object are the buttons.
+ * Original drawing for this portfolio.
+ */
+
+type Layer = 'line' | 'shade' | 'render';
+type Kind = 'top' | 'right' | 'front';
+type Pt = [number, number];
+type Box = [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number];
+
+const COS = 0.866;
+const SIN = 0.5;
+const K = 3.2;
+const P = (x: number, y: number, z: number): Pt => [(x - y) * COS * K, ((x + y) * SIN - z) * K];
+
+const INK = '#16181b';
+const PAPER = '#ECE8E1';
+const STEEL = '#2b2e33';
+const OAK = '#c9a77c';
+const OAK_LIGHT = '#d6b98f';
+const STONE = '#e4dccd';
+const SHEET = '#f6f3ed';
+const OXIDE = '#9a3a20';
+
+/** Darken a hex colour by `k` (0–1). */
+function shade(hex: string, k: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v: number) => Math.round(v * (1 - k));
+  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+
+function faces([x0, x1, y0, y1, z0, z1]: Box): { kind: Kind; pts: Pt[] }[] {
+  return [
+    { kind: 'right', pts: [P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0), P(x1, y0, z0)] },
+    { kind: 'front', pts: [P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)] },
+    { kind: 'top', pts: [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)] },
+  ];
+}
+
+const pts = (p: Pt[]) => p.map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' ');
+
+/* Local coordinate frames on a face, so details can be drawn flat and land in perspective. */
+const frontM = (x0: number, y: number, z1: number) => {
+  const [ox, oy] = P(x0, y, z1);
+  return `matrix(${COS * K} ${SIN * K} 0 ${K} ${ox} ${oy})`;
+};
+const topM = (x0: number, y0: number, z: number) => {
+  const [ox, oy] = P(x0, y0, z);
+  return `matrix(${COS * K} ${SIN * K} ${-COS * K} ${SIN * K} ${ox} ${oy})`;
+};
+const rightM = (x: number, y0: number, z1: number) => {
+  const [ox, oy] = P(x, y0, z1);
+  return `matrix(${-COS * K} ${SIN * K} 0 ${K} ${ox} ${oy})`;
+};
+
+type Prim = {
+  key: string;
+  id?: string;
+  box?: Box;
+  color?: string;
+  topColor?: string;
+  opacity?: number;
+  /** Extra drawing (details, lines) for each layer, after the faces. */
+  draw?: (L: Layer) => ReactNode;
+  /** Extra points (screen) that belong to the object's clickable area. */
+  hull?: Pt[];
+};
+
+const ns = { vectorEffect: 'non-scaling-stroke' } as const;
+const inkFor = (L: Layer) => (L === 'render' ? 'rgba(22,24,27,0.8)' : INK);
+
+function buildScene(open: { top: number; bottom: number }, lamp: number, carX = CAR_START): Prim[] {
+  const out: Prim[] = [];
+  const add = (p: Prim) => out.push(p);
+
+  // Floor plate with a soft shadow under the desk.
+  add({
+    key: 'floor',
+    draw: (L) => (
+      <g>
+        <polygon
+          points={pts([P(-12, -14, 0), P(186, -14, 0), P(186, 104, 0), P(-12, 104, 0)])}
+          fill={L === 'render' ? '#e2dcd1' : 'none'}
+          stroke={L === 'line' ? 'rgba(22,24,27,0.35)' : 'none'}
+          strokeDasharray="5 6"
+          strokeWidth={1}
+        />
+        {L !== 'line' && <polygon points={pts([P(2, 4, 0), P(162, 4, 0), P(166, 86, 0), P(4, 86, 0)])} fill="rgba(22,24,27,0.07)" />}
+      </g>
+    ),
+  });
+
+  // Olive plant in a stone pot, left of the desk.
+  add({ key: 'pot', box: [-44, -24, 14, 34, 0, 24], color: '#d8cfbf' });
+  add({
+    key: 'leaves',
+    draw: (L) => {
+      const base = P(-34, 24, 24);
+      const tips: [number, number, number][] = [
+        [-40, 22, 66],
+        [-30, 26, 78],
+        [-24, 18, 60],
+        [-38, 30, 52],
+        [-34, 22, 88],
+      ];
+      return (
+        <g>
+          {tips.map((t, i) => {
+            const tp = P(...t);
+            return <line key={i} x1={base[0]} y1={base[1]} x2={tp[0]} y2={tp[1]} stroke={L === 'render' ? '#6d6252' : INK} strokeWidth={1.2} />;
+          })}
+          {tips.flatMap((t, i) =>
+            [-1, 1].map((s) => {
+              const c = P(t[0] + s * 4, t[1], t[2] - 8);
+              return (
+                <ellipse
+                  key={`${i}${s}`}
+                  cx={c[0]}
+                  cy={c[1]}
+                  rx={4}
+                  ry={13}
+                  transform={`rotate(${s * 32 + i * 6} ${c[0]} ${c[1]})`}
+                  fill={L === 'render' ? (i % 2 ? '#7e8966' : '#6f7a57') : L === 'shade' ? 'rgba(22,24,27,0.12)' : PAPER}
+                  stroke={L === 'line' ? INK : 'none'}
+                  strokeWidth={1}
+                />
+              );
+            }),
+          )}
+        </g>
+      );
+    },
+  });
+
+  // Lead map: a pinboard on a steel stand behind the desk.
+  add({ key: 'map-leg-1', id: 'map', box: [110, 112, -18, -16, 0, 86], color: STEEL });
+  add({ key: 'map-leg-2', id: 'map', box: [170, 172, -18, -16, 0, 86], color: STEEL });
+  add({
+    key: 'map',
+    id: 'map',
+    box: [104, 178, -16, -13, 84, 138],
+    color: STEEL,
+    draw: (L) => (
+      <g transform={frontM(104, -13, 138)}>
+        <rect x={2} y={2} width={70} height={50} fill={L === 'render' ? '#f3f0ea' : L === 'shade' ? 'rgba(255,255,255,0.0)' : PAPER} stroke={inkFor(L)} strokeWidth={1} {...ns} />
+        <text x={5} y={8} fontSize={3.4} fill={inkFor(L)} style={{ fontFamily: 'var(--font-mono)' }}>
+          LEAD MAP
+        </text>
+        <line x1={37} y1={11} x2={37} y2={49} stroke={inkFor(L)} strokeDasharray="2 2" strokeWidth={0.8} {...ns} />
+        <line x1={6} y1={30} x2={68} y2={30} stroke={inkFor(L)} strokeDasharray="2 2" strokeWidth={0.8} {...ns} />
+        {[
+          [12, 16], [20, 22], [16, 38], [27, 44], [44, 36], [52, 42], [60, 40], [43, 16], [51, 20], [58, 14], [64, 24], [47, 25],
+        ].map(([x, y], i) => (
+          <circle key={i} cx={x} cy={y} r={1.2} fill={L === 'line' ? PAPER : x > 37 && y < 30 ? OXIDE : 'rgba(22,24,27,0.6)'} stroke={L === 'line' ? INK : 'none'} strokeWidth={0.8} {...ns} />
+        ))}
+      </g>
+    ),
+  });
+
+  // Desk: steel legs on the right, an oak drawer pedestal on the left, a travertine top.
+  add({ key: 'leg-back', box: [152, 156, 4, 8, 0, 72], color: STEEL });
+  add({ key: 'rail', box: [152, 156, 8, 72, 3, 6], color: STEEL });
+  add({ key: 'leg-front', box: [152, 156, 72, 76, 0, 72], color: STEEL });
+  add({ key: 'plinth', box: [7, 45, 8, 73, 0, 4], color: STEEL });
+  add({
+    key: 'pedestal',
+    box: [4, 48, 6, 76, 4, 72],
+    color: OAK,
+    draw: (L) => (
+      <g transform={frontM(4, 76, 72)}>
+        {/* Dark openings behind drawers that are pulled out. */}
+        {open.top > 0.02 && <rect x={3} y={4} width={38} height={26} fill={L === 'line' ? INK : 'rgba(22,24,27,0.75)'} opacity={L === 'line' ? 0.85 : 1} />}
+        {open.bottom > 0.02 && <rect x={3} y={34} width={38} height={30} fill={L === 'line' ? INK : 'rgba(22,24,27,0.75)'} opacity={L === 'line' ? 0.85 : 1} />}
+      </g>
+    ),
+  });
+  add({ key: 'slab', box: [0, 160, 0, 80, 72, 76], color: STONE });
+
+  // Drawers: a thin front when closed; pulled out, the outside part of the box and its file.
+  const drawer = (id: 'drawer-top' | 'drawer-bottom', z0: number, z1: number, o: number, label: string, file: 'cv' | 'casefiles') => {
+    const d = o * 34;
+    const y1 = 77.5 + d;
+    add({
+      key: id,
+      id,
+      box: [7, 45, 76, y1, z0, z1],
+      color: OAK_LIGHT,
+      topColor: d > 1 ? '#8f7a5c' : undefined,
+      draw: (L) => (
+        <g transform={frontM(7, y1, z1)}>
+          <line x1={13} y1={5} x2={25} y2={5} stroke={L === 'render' ? STEEL : INK} strokeWidth={2.2} strokeLinecap="round" {...ns} />
+          <rect x={15} y={8.5} width={8} height={4} fill={L === 'render' ? SHEET : PAPER} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
+          <text x={19} y={11.4} fontSize={2.6} textAnchor="middle" fill={inkFor(L)} style={{ fontFamily: 'var(--font-mono)' }}>
+            {label}
+          </text>
+        </g>
+      ),
+    });
+    if (o > 0.55) {
+      const f = Math.min(1, (o - 0.55) / 0.35);
+      if (file === 'cv') {
+        add({
+          key: 'cv',
+          id: 'cv',
+          box: [11, 41, 82, 106, z1 + 1, z1 + 3],
+          color: STEEL,
+          opacity: f,
+          draw: (L) => (
+            <g transform={topM(11, 82, z1 + 3)} opacity={f}>
+              <rect x={4} y={4} width={14} height={9} fill={L === 'render' ? SHEET : PAPER} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
+              <text x={6} y={10.5} fontSize={5} fill={INK} style={{ fontFamily: 'var(--font-display)' }}>
+                CV
+              </text>
+            </g>
+          ),
+        });
+      } else {
+        ['#7c3a26', STEEL, '#b9ab95'].forEach((c, i) =>
+          add({ key: `case-${i}`, id: 'casefiles', box: [11 + i, 41 + i, 82 - i, 106 - i, z1 + 1 + i * 1.6, z1 + 2.6 + i * 1.6], color: c, opacity: f }),
+        );
+        add({
+          key: 'case-label',
+          id: 'casefiles',
+          opacity: f,
+          draw: (L) => (
+            <g transform={topM(13, 80, z1 + 5.8)} opacity={f}>
+              <rect x={4} y={4} width={20} height={7} fill={L === 'render' ? SHEET : PAPER} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
+              <text x={6} y={9} fontSize={3.4} fill={INK} style={{ fontFamily: 'var(--font-mono)' }}>
+                CASES
+              </text>
+            </g>
+          ),
+        });
+      }
+    }
+  };
+  drawer('drawer-top', 42, 68, open.top, 'CV', 'cv');
+  drawer('drawer-bottom', 8, 38, open.bottom, 'CASES', 'casefiles');
+
+  // On the desk, back to front.
+  ['#9a3a20', STEEL, '#b9ab95'].forEach((c, i) =>
+    add({ key: `book-${i}`, id: 'books', box: [[8, 34, 12, 30, 76, 80], [10, 32, 13, 29, 80, 83], [9, 31, 14, 28, 83, 87]][i] as Box, color: c }),
+  );
+  add({
+    key: 'calendar',
+    id: 'calendar',
+    box: [18, 36, 52, 57, 76, 93],
+    color: SHEET,
+    draw: (L) => (
+      <g transform={frontM(18, 57, 93)}>
+        <text x={2} y={4.4} fontSize={3} fill={inkFor(L)} style={{ fontFamily: 'var(--font-mono)' }}>
+          AUG 26
+        </text>
+        {Array.from({ length: 20 }, (_, i) => (
+          <circle key={i} cx={2.6 + (i % 5) * 3.2} cy={7.5 + Math.floor(i / 5) * 2.4} r={0.55} fill={i >= 5 && i < 15 && i % 5 < 5 ? (L === 'line' ? INK : OXIDE) : 'rgba(22,24,27,0.45)'} />
+        ))}
+      </g>
+    ),
+  });
+  add({ key: 'mon-base', id: 'monitor', box: [60, 80, 10, 24, 76, 77.5], color: STEEL });
+  add({ key: 'mon-neck', id: 'monitor', box: [68, 72, 13, 16, 77.5, 94], color: STEEL });
+  add({
+    key: 'monitor',
+    id: 'monitor',
+    box: [38, 102, 16, 20, 90, 128],
+    color: '#24272b',
+    draw: (L) => (
+      <g transform={frontM(38, 20, 128)}>
+        <rect x={2} y={2} width={60} height={34} fill={L === 'render' ? '#f7f5f0' : PAPER} stroke={inkFor(L)} strokeWidth={1} {...ns} />
+        <text x={5} y={8} fontSize={3.6} fill={inkFor(L)} style={{ fontFamily: 'var(--font-display)' }}>
+          Dealflow OS
+        </text>
+        <text x={5} y={12.4} fontSize={2.2} fill={L === 'line' ? INK : OXIDE} style={{ fontFamily: 'var(--font-mono)' }}>
+          ▸ SELECT TO OPEN
+        </text>
+        {[7, 5, 8, 1, 7, 4, 8, 4, 7, 8].map((b, i) => (
+          <rect key={i} x={6 + i * 5} y={32 - b * 2} width={2.4} height={b * 2} fill={L === 'line' ? PAPER : '#2a2d31'} stroke={L === 'line' ? INK : 'none'} strokeWidth={0.8} {...ns} />
+        ))}
+        <polyline
+          points={[13, 21, 18, 20, 23, 6, 24, 18, 10, 10].map((v, i) => `${7.2 + i * 5},${32 - v * 0.9}`).join(' ')}
+          fill="none"
+          stroke={L === 'line' ? INK : '#c0714f'}
+          strokeWidth={1.4}
+          {...ns}
+        />
+      </g>
+    ),
+  });
+  add({
+    key: 'card',
+    id: 'card',
+    box: [112, 124, 20, 24, 76, 85],
+    color: SHEET,
+    draw: (L) => (
+      <g transform={frontM(112, 24, 85)}>
+        <line x1={1.5} y1={2.6} x2={8} y2={2.6} stroke={inkFor(L)} strokeWidth={1.6} {...ns} />
+        <line x1={1.5} y1={4.6} x2={10} y2={4.6} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
+        <line x1={1.5} y1={6.6} x2={6} y2={6.6} stroke={L === 'line' ? INK : OXIDE} strokeWidth={0.8} {...ns} />
+      </g>
+    ),
+  });
+  add({
+    key: 'keyboard',
+    id: 'keyboard',
+    box: [50, 96, 42, 54, 76, 78],
+    color: '#d9d4cb',
+    draw: (L) => (
+      <g transform={topM(50, 42, 78)}>
+        {[0, 1, 2, 3].map((r) => (
+          <line key={r} x1={2} y1={2.2 + r * 2.6} x2={44} y2={2.2 + r * 2.6} stroke={inkFor(L)} strokeDasharray="1.6 0.9" strokeWidth={1.4} opacity={0.55} {...ns} />
+        ))}
+      </g>
+    ),
+  });
+  add({
+    key: 'notebook',
+    id: 'notebook',
+    box: [104, 126, 40, 60, 76, 78],
+    color: '#24272b',
+    draw: (L) => (
+      <g transform={topM(104, 40, 78)}>
+        <line x1={17} y1={0} x2={17} y2={20} stroke={L === 'line' ? INK : OXIDE} strokeWidth={1.6} {...ns} />
+      </g>
+    ),
+  });
+  add({
+    key: 'folio',
+    id: 'folio',
+    box: [98, 126, 63, 77, 76, 77.4],
+    color: '#4e2419',
+    draw: (L) => (
+      <g transform={topM(98, 63, 77.4)}>
+        <rect x={3} y={2} width={22} height={10} fill="none" stroke={L === 'render' ? 'rgba(255,228,205,0.5)' : INK} strokeWidth={0.8} {...ns} />
+      </g>
+    ),
+  });
+  add({
+    key: 'mug',
+    box: [136, 144, 52, 60, 76, 86],
+    color: '#f1ede5',
+    draw: (L) => {
+      const a = P(144, 54, 84), b = P(148, 56, 81), c = P(144, 58, 78);
+      return <path d={`M${a[0]},${a[1]} Q${b[0]},${b[1]} ${c[0]},${c[1]}`} fill="none" stroke={inkFor(L)} strokeWidth={1.4} />;
+    },
+  });
+
+  // Pipeline papers under the lamp: two printed sheets, slightly offset.
+  add({ key: 'paper-1', id: 'papers', box: [127, 149, 27, 45, 76, 76.6], color: '#efeae1' });
+  add({
+    key: 'paper-2',
+    id: 'papers',
+    box: [130, 152, 30, 48, 76.6, 77.2],
+    color: SHEET,
+    draw: (L) => (
+      <g transform={topM(130, 30, 77.2)}>
+        <text x={2} y={4} fontSize={2.6} fill={L === 'line' ? INK : OXIDE} style={{ fontFamily: 'var(--font-mono)' }}>
+          PIPELINE
+        </text>
+        {[7, 9.5, 12, 14.5].map((y, i) => (
+          <line key={y} x1={2} y1={y} x2={i % 2 ? 15 : 19} y2={y} stroke={inkFor(L)} strokeWidth={0.8} opacity={0.6} {...ns} />
+        ))}
+      </g>
+    ),
+  });
+
+  // Toy car on the front of the desk (drag it along x).
+  const cx = Math.min(CAR_MAX, Math.max(CAR_MIN, carX));
+  add({
+    key: 'car-body',
+    id: 'car',
+    box: [cx, cx + 14, 64, 71, 77.6, 80.6],
+    color: '#b4462b',
+    // A larger invisible touch area around the small car.
+    hull: [P(cx - 7, 59, 77), P(cx + 21, 59, 77), P(cx + 21, 77, 77), P(cx - 7, 77, 77), P(cx + 7, 68, 94)],
+  });
+  add({
+    key: 'car-cabin',
+    id: 'car',
+    box: [cx + 4, cx + 10, 64.8, 70.2, 80.6, 83.6],
+    color: '#f3efe6',
+    draw: (L) => (
+      <g transform={frontM(cx, 71, 80.6)}>
+        {[3, 11].map((wx) => (
+          <circle key={wx} cx={wx} cy={3} r={1.7} fill={L === 'line' ? PAPER : INK} stroke={INK} strokeWidth={0.9} {...ns} />
+        ))}
+        <circle cx={0.8} cy={1} r={0.5} fill={L === 'line' ? INK : '#ffd9a3'} />
+      </g>
+    ),
+  });
+
+  // Desk lamp: base, a bent steel arm and a shade; the warm cone when it is on.
+  const arm: [number, number, number][] = [
+    [146, 14, 78],
+    [146, 14, 110],
+    [130, 24, 124],
+    [120, 31, 117],
+  ];
+  const armPts = arm.map((a) => P(...a));
+  add({ key: 'lamp-base', id: 'lamp', box: [140, 152, 8, 20, 76, 78], color: STEEL });
+  add({
+    key: 'lamp-arm',
+    id: 'lamp',
+    hull: armPts,
+    draw: (L) => <polyline points={pts(armPts)} fill="none" stroke={L === 'render' ? STEEL : INK} strokeWidth={L === 'line' ? 1.6 : 3} strokeLinejoin="round" />,
+  });
+  add({ key: 'lamp-head', id: 'lamp', box: [112, 124, 26, 36, 108, 116], color: STEEL });
+  if (lamp > 0.01) {
+    const a = P(112, 36, 108), b = P(124, 26, 108), c = P(96, 66, 76), d = P(140, 44, 76), g = P(112, 50, 76);
+    add({
+      key: 'lamp-light',
+      draw: (L) =>
+        L === 'line' ? (
+          <polygon points={pts([a, b, d, c])} fill="none" stroke={INK} strokeDasharray="3 4" strokeWidth={0.9} opacity={lamp} />
+        ) : (
+          <g opacity={lamp} style={{ mixBlendMode: 'multiply' }}>
+            <polygon points={pts([a, b, d, c])} fill="url(#lamp-cone)" />
+            <ellipse cx={g[0]} cy={g[1]} rx={88} ry={46} fill="url(#lamp-pool)" />
+          </g>
+        ),
+    });
+  }
+  return out;
+}
+
+function hullOf(points: Pt[]): Pt[] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: Pt[] = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+    lower.push(q);
+  }
+  const upper: Pt[] = [];
+  for (const q of [...p].reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+    upper.push(q);
+  }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
+
+const FACE_TONE: Record<Kind, number> = { top: 0, front: 0.1, right: 0.24 };
+const SHADE_ALPHA: Record<Kind, number> = { top: 0.035, front: 0.11, right: 0.2 };
+
+function LayerArt({ prims, L, hatch }: { prims: Prim[]; L: Layer; hatch: string }) {
+  return (
+    <>
+      {prims.map((p) => (
+        <g key={p.key} opacity={p.opacity}>
+          {p.box &&
+            faces(p.box).map((f) => {
+              const color = f.kind === 'top' && p.topColor ? p.topColor : p.color ?? PAPER;
+              if (L === 'line') return <polygon key={f.kind} points={pts(f.pts)} fill={PAPER} stroke={INK} strokeWidth={1.1} strokeLinejoin="round" />;
+              if (L === 'shade')
+                return (
+                  <g key={f.kind}>
+                    <polygon points={pts(f.pts)} fill={`rgba(22,24,27,${f.kind === 'top' && p.topColor ? 0.3 : SHADE_ALPHA[f.kind]})`} />
+                    {f.kind === 'right' && <polygon points={pts(f.pts)} fill={`url(#${hatch})`} />}
+                  </g>
+                );
+              return <polygon key={f.kind} points={pts(f.pts)} fill={shade(color, FACE_TONE[f.kind])} stroke="rgba(22,24,27,0.5)" strokeWidth={0.7} strokeLinejoin="round" />;
+            })}
+          {p.draw?.(L)}
+        </g>
+      ))}
+    </>
+  );
+}
+
+/* Callouts: dot on the object, dashed leader, mono label (pointer decoration; the buttons carry the names). */
+const CALLOUTS: { id: string; letter: string; text: string; at: [number, number, number]; dx: number; dy: number; side: 'l' | 'r' }[] = [
+  { id: 'monitor', letter: 'A', text: 'Monitor · open the computer', at: [52, 20, 124], dx: -150, dy: -70, side: 'l' },
+  { id: 'lamp', letter: 'B', text: 'Lamp · switch on', at: [118, 31, 116], dx: 120, dy: -80, side: 'r' },
+  { id: 'calendar', letter: 'C', text: 'Calendar · the report', at: [20, 57, 90], dx: -120, dy: -20, side: 'l' },
+  { id: 'drawer-top', letter: 'D', text: 'Drawers · CV and case files', at: [8, 78, 50], dx: -90, dy: 90, side: 'l' },
+];
+
+export type IsoDeskProps = {
+  progress: number;
+  openTop: number;
+  openBottom: number;
+  lamp: number;
+  lampOn: boolean;
+  drawer: string | null;
+  active: string | null;
+  onActive: (id: string | null) => void;
+  onActivate: (obj: DeskObject, el: Element | null) => void;
+  carX: number;
+  onCarMove: (x: number) => void;
+};
+
+export function IsoDesk({ progress, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, onCarMove }: IsoDeskProps) {
+  const uid = useId().replace(/:/g, '');
+  const hatch = `hatch-${uid}`;
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ x0: number; car0: number; moved: boolean; id: number } | null>(null);
+  const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom }, lamp, carX), [openTop, openBottom, lamp, carX]);
+
+  const { viewBox, hulls } = useMemo(() => {
+    const all: Pt[] = [];
+    const byId = new Map<string, Pt[]>();
+    prims.forEach((p) => {
+      const ps: Pt[] = [...(p.box ? faces(p.box).flatMap((f) => f.pts) : []), ...(p.hull ?? [])];
+      all.push(...ps);
+      if (p.id) byId.set(p.id, [...(byId.get(p.id) ?? []), ...ps]);
+    });
+    // Fixed frame (independent of drawer/lamp state) so the drawing never jumps.
+    const frame = buildScene({ top: 1, bottom: 1 }, 1).flatMap((p) => (p.box ? faces(p.box).flatMap((f) => f.pts) : []));
+    // Callout labels must fit inside the frame too.
+    const labels: Pt[] = CALLOUTS.flatMap((c) => {
+      const [ax, ay] = P(...c.at);
+      const lx = ax + c.dx, ly = ay + c.dy, w = c.text.length * 6.9 + 34;
+      const bx = c.side === 'l' ? lx - w : lx;
+      return [[bx, ly - 12], [bx + w, ly + 12]] as Pt[];
+    });
+    const xs = [...frame, ...all, ...labels].map((q) => q[0]);
+    const ys = [...frame, ...all, ...labels].map((q) => q[1]);
+    const minX = Math.min(...xs) - 16, maxX = Math.max(...xs) + 16, minY = Math.min(...ys) - 16, maxY = Math.max(...ys) + 16;
+    const hulls = new Map<string, Pt[]>();
+    byId.forEach((v, k) => hulls.set(k, hullOf(v)));
+    return { viewBox: [minX, minY, maxX - minX, maxY - minY] as const, hulls };
+  }, [prims]);
+
+  const shadeO = clamp01((progress - 0.18) / 0.25);
+  const renderO = clamp01((progress - 0.58) / 0.25);
+  const lineO = 1 - 0.7 * renderO;
+
+  const area = (h: Pt[]) => Math.abs(h.reduce((a, q, i) => { const n = h[(i + 1) % h.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+  const objs = DESK_OBJECTS.filter((o) => hulls.has(o.id)).sort((a, b) => area(hulls.get(b.id)!) - area(hulls.get(a.id)!));
+
+  /** Pointer position along the desk's x axis, in desk units (screen → SVG → isometric x). */
+  const deskX = (e: PointerEvent<SVGPathElement>) => {
+    const svg = svgRef.current;
+    const m = svg?.getScreenCTM();
+    if (!svg || !m) return 0;
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return (pt.x * COS + pt.y * SIN) / K;
+  };
+  const carDown = (e: PointerEvent<SVGPathElement>) => {
+    drag.current = { x0: deskX(e), car0: carX, moved: false, id: e.pointerId };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+  const carMove = (e: PointerEvent<SVGPathElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = deskX(e) - d.x0;
+    if (Math.abs(dx) > 1.5) d.moved = true;
+    if (d.moved) onCarMove(Math.min(CAR_MAX, Math.max(CAR_MIN, d.car0 + dx)));
+  };
+  const carUp = (e: PointerEvent<SVGPathElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    if (d && !d.moved) onActivate(deskObject('car')!, e.currentTarget);
+  };
+  const label = (o: DeskObject) => {
+    const st = o.target === 'lamp' ? (lampOn ? ', currently on' : ', currently off') : o.target === drawer ? ', currently open' : o.target.startsWith('drawer') ? ', currently closed' : '';
+    return `${o.name}: ${o.action}${st}`;
+  };
+  const onKey = (o: DeskObject) => (e: KeyboardEvent<SVGPathElement>) => {
+    if (o.target === 'car' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      onCarMove(Math.min(CAR_MAX, Math.max(CAR_MIN, carX + (e.key === 'ArrowRight' ? 6 : -6))));
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onActivate(o, e.currentTarget);
+    }
+  };
+
+  return (
+    <svg ref={svgRef} viewBox={viewBox.join(' ')} className="h-full w-full select-none" preserveAspectRatio="xMidYMid meet" role="group" aria-labelledby={`${uid}-t`}>
+      <title id={`${uid}-t`}>A business development desk, drawn in isometric. Every object is a button; the toy car can be dragged.</title>
+      <defs>
+        <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="5" stroke="rgba(22,24,27,0.32)" strokeWidth="1" />
+        </pattern>
+        <linearGradient id="lamp-cone" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffd9a3" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#ffd9a3" stopOpacity="0.05" />
+        </linearGradient>
+        <radialGradient id="lamp-pool">
+          <stop offset="0" stopColor="#ffcf8a" stopOpacity="0.7" />
+          <stop offset="1" stopColor="#ffcf8a" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      <g aria-hidden>
+        <g opacity={lineO}>
+          <LayerArt prims={prims} L="line" hatch={hatch} />
+        </g>
+        {shadeO > 0 && (
+          <g opacity={shadeO * (1 - renderO)}>
+            <LayerArt prims={prims} L="shade" hatch={hatch} />
+          </g>
+        )}
+        {renderO > 0 && (
+          <g opacity={renderO}>
+            <LayerArt prims={prims} L="render" hatch={hatch} />
+          </g>
+        )}
+        {renderO > 0.3 && (
+          <g opacity={(renderO - 0.3) * 0.6}>
+            {/* Ink edges over the colour, so the render keeps its drawn character. */}
+            <LayerArt prims={prims.filter((p) => p.box)} L="line" hatch={hatch} />
+          </g>
+        )}
+      </g>
+
+      {/* Callouts (large screens). */}
+      <g aria-hidden className="hidden lg:inline" style={{ fontFamily: 'var(--font-mono)' }}>
+        {CALLOUTS.map((c) => {
+          const [ax, ay] = P(...c.at);
+          const lx = ax + c.dx, ly = ay + c.dy;
+          const w = c.text.length * 6.9 + 34;
+          const on = active === c.id || (c.id === 'drawer-top' && (active === 'drawer-bottom' || active === 'cv' || active === 'casefiles'));
+          const bx = c.side === 'l' ? lx - w : lx;
+          return (
+            <g key={c.id} opacity={on ? 1 : 0.85}>
+              <polyline points={`${ax},${ay} ${lx},${ay + c.dy * 0.6} ${lx},${ly}`} fill="none" stroke={on ? OXIDE : INK} strokeDasharray="3 4" strokeWidth={1} />
+              <circle cx={ax} cy={ay} r={3.2} fill={on ? OXIDE : INK} />
+              <rect x={bx} y={ly - 11} width={w} height={22} fill={on ? INK : '#f7f5f0'} stroke={INK} strokeWidth={1} />
+              <text x={bx + 9} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : OXIDE}>
+                [{deskObject(c.id)?.key}]
+              </text>
+              <text x={bx + 33} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : INK} letterSpacing="0.04em">
+                {c.text.toUpperCase()}
+              </text>
+            </g>
+          );
+        })}
+      </g>
+
+      {/* Highlight of the hovered or focused object. */}
+      {active && hulls.get(active) && (
+        <polygon aria-hidden points={pts(hulls.get(active)!)} fill="rgba(154,58,32,0.08)" stroke={OXIDE} strokeWidth={2.4} strokeDasharray="6 4" pointerEvents="none" />
+      )}
+
+      {/* The buttons: invisible hulls, small objects last so they sit on top. */}
+      <g>
+        {objs.map((o) => (
+          <path
+            key={o.id}
+            d={`M${pts(hulls.get(o.id)!).replace(/ /g, ' L')} Z`}
+            role={o.target === 'car' ? 'slider' : 'button'}
+            tabIndex={0}
+            data-desk={o.id}
+            aria-label={label(o)}
+            aria-valuemin={o.target === 'car' ? CAR_MIN : undefined}
+            aria-valuemax={o.target === 'car' ? CAR_MAX : undefined}
+            aria-valuenow={o.target === 'car' ? Math.round(carX) : undefined}
+            aria-valuetext={o.target === 'car' ? `${Math.round(((carX - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk` : undefined}
+            aria-pressed={o.target === 'lamp' ? lampOn : o.target.startsWith('drawer') ? drawer === o.target : undefined}
+            fill="transparent"
+            className={`outline-none ${o.target === 'car' ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer'}`}
+            onClick={o.target === 'car' ? undefined : (e) => onActivate(o, e.currentTarget)}
+            onPointerDown={o.target === 'car' ? carDown : undefined}
+            onPointerMove={o.target === 'car' ? carMove : undefined}
+            onPointerUp={o.target === 'car' ? carUp : undefined}
+            onPointerCancel={o.target === 'car' ? () => (drag.current = null) : undefined}
+            onKeyDown={onKey(o)}
+            onMouseEnter={() => onActive(o.id)}
+            onMouseLeave={() => onActive(null)}
+            onFocus={() => onActive(o.id)}
+            onBlur={() => onActive(null)}
+          />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+function clamp01(v: number) {
+  return Math.min(1, Math.max(0, v));
+}

@@ -1,0 +1,145 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ivory: #f6f1e7;
+  --paper: #fbf8f2;
+  --ink: #1f1b16;
+  --muted: #6b6357;
+  --line: rgba(31, 27, 22, 0.12);
+  /* chart series (validated, light surface #FBF8F2) */
+  --s1: #5f7a1e;
+  --s2: #2f6db0;
+  --s3: #b07e1c;
+  --grid: rgba(31, 27, 22, 0.08);
+  --axis: #6b6357;
+  --tip-bg: #1f1b16;
+  --tip-ink: #fbf8f2;
+}
+
+/* Dark surfaces (Stage 03) — series re-validated against #18191B */
+.dark-surface {
+  --ink: #efe9dd;
+  --muted: #a49c8e;
+  --line: rgba(239, 233, 221, 0.12);
+  --s1: #86a23a;
+  --s2: #5a93d8;
+  --s3: #c9932f;
+  --grid: rgba(239, 233, 221, 0.08);
+  --axis: #a49c8e;
+  --tip-bg: #efe9dd;
+  --tip-ink: #18191b;
+  --paper-ring: #18191b;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 84px;
+}
+body {
+  background: var(--ivory);
+  color: #1f1b16;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+/* Visible keyboard focus everywhere: the text colour, so it contrasts on light and dark surfaces. */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+::selection {
+  background: #c2a165;
+  color: #1f1b16;
+}
+
+@layer components {
+  .eyebrow {
+    @apply font-mono text-[11px] uppercase tracking-[0.22em];
+  }
+  .h-display {
+    @apply font-display font-light tracking-[-0.02em];
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition
+      focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-dark { @apply btn bg-ink text-paper hover:bg-walnut; }
+  .btn-gold { @apply btn bg-gold text-ink hover:bg-gold-light; }
+  .btn-ghost { @apply btn border border-[var(--line)] hover:bg-black/5; }
+  .dark-surface .btn-ghost { @apply hover:bg-white/10; }
+  .btn-sm { @apply rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold; }
+  .card {
+    @apply rounded-2xl border border-[var(--line)] bg-paper/80 backdrop-blur-sm;
+  }
+  .glass {
+    @apply rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 60px -30px rgba(0, 0, 0, 0.6);
+  }
+  .field {
+    @apply w-full rounded-lg border border-[var(--line)] bg-white/70 px-3 py-2 text-sm text-ink outline-none transition
+      focus:border-olive focus:ring-2 focus:ring-olive/20;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[11px] font-medium;
+  }
+  .sim-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-dashed border-gold-deep/60 bg-gold/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-gold-deep;
+  }
+  .ver-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-olive/40 bg-olive/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-olive-deep;
+  }
+}
+
+.grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.1, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes flow {
+  to { stroke-dashoffset: -24; }
+}
+.edge-flow { stroke-dasharray: 6 6; animation: flow 0.8s linear infinite; }
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(194, 161, 101, 0.55); }
+  100% { box-shadow: 0 0 0 14px rgba(194, 161, 101, 0); }
+}
+.pulse { animation: pulse-ring 1.4s ease-out infinite; }
+
+@keyframes marquee { to { transform: translateX(-50%); } }
+.marquee { animation: marquee 40s linear infinite; }
+
+/* Desk computer window */
+@keyframes os-in { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
+.os-in { animation: os-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Hero name: each line rises out of its mask */
+@keyframes hero-rise { from { transform: translateY(105%); } }
+.hero-rise { animation: hero-rise 0.9s cubic-bezier(0.2, 0.8, 0.1, 1) both; }
+
+.scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgba(120, 100, 70, 0.3); border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .edge-flow, .pulse, .marquee, .os-in, .hero-rise { animation: none; }
+}

@@ -1,0 +1,376 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { careerLabel, profile } from '@/data/profile';
+import { REPORT_PERIOD } from '@/data/report';
+import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, type DeskObject, type DeskPanelId } from '@/data/studioDesk';
+import { DeskPanel } from './DeskPanel';
+import { IsoDesk } from './IsoDesk';
+import type { OsView } from './StudioOS';
+
+const StudioOS = dynamic(() => import('./StudioOS').then((m) => m.StudioOS), { ssr: false });
+
+const LAMP_KEY = 'studio:lamp';
+const PIN_QUERY = '(min-width: 1024px) and (min-height: 680px)';
+const STAGES = [
+  { n: '01', label: 'Line', at: 0 },
+  { n: '02', label: 'Shade', at: 0.42 },
+  { n: '03', label: 'Render', at: 1 },
+] as const;
+const stageOf = (p: number) => (p < 0.3 ? 0 : p < 0.7 ? 1 : 2);
+type DrawerId = 'drawer-top' | 'drawer-bottom';
+
+const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Ease a number toward a target (instant with reduced motion). */
+function useTween(target: number, ms = 420) {
+  const [v, setV] = useState(target);
+  const cur = useRef(target);
+  useEffect(() => {
+    if (reduced()) {
+      cur.current = target;
+      setV(target);
+      return;
+    }
+    const from = cur.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      cur.current = from + (target - from) * e;
+      setV(cur.current);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
+}
+
+function goToSection(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+  history.replaceState(null, '', `#${id}`);
+  el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+}
+
+export function StudioHero() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const drawingRef = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [drawer, setDrawer] = useState<DrawerId | null>(null);
+  const [lampOn, setLampOn] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const [announce, setAnnounce] = useState('');
+  const [os, setOs] = useState<OsView | null>(null);
+  const [panel, setPanel] = useState<DeskPanelId | null>(null);
+  const [carX, setCarX] = useState<number>(CAR_START);
+  const opener = useRef<Element | null>(null);
+  const panelOpener = useRef<Element | null>(null);
+
+  const openTop = useTween(drawer === 'drawer-top' ? 1 : 0, 520);
+  const openBottom = useTween(drawer === 'drawer-bottom' ? 1 : 0, 520);
+  const lamp = useTween(lampOn ? 1 : 0, 360);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(LAMP_KEY) === 'on') setLampOn(true);
+    } catch {}
+  }, []);
+
+  // Large screens: the hero pins and scroll draws the desk (Line → Shade → Render).
+  useEffect(() => {
+    const mq = window.matchMedia(PIN_QUERY);
+    const sync = () => setPinned(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!pinned) return;
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const el = sectionRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const run = r.height - (window.innerHeight - 65); // the sticky frame sits below the 65px header
+      setProgress(run > 0 ? Math.min(1, Math.max(0, (65 - r.top) / run)) : 1);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [pinned]);
+
+  // Small screens: draw it once when the drawing comes into view.
+  useEffect(() => {
+    if (pinned) return;
+    const el = drawingRef.current;
+    if (!el) return;
+    if (reduced()) {
+      setProgress(1);
+      return;
+    }
+    let raf = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const k = Math.min(1, (t - t0) / 2600);
+        setProgress(k);
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }, { threshold: 0.35 });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [pinned]);
+
+  const stage = stageOf(progress);
+
+  const goToStage = (i: number) => {
+    const target = STAGES[i].at;
+    const el = sectionRef.current;
+    if (pinned && el) {
+      const top = el.getBoundingClientRect().top + window.scrollY - 65;
+      const run = el.offsetHeight - (window.innerHeight - 65);
+      window.scrollTo({ top: top + run * target + (i === 2 ? 4 : 0), behavior: reduced() ? 'auto' : 'smooth' });
+    } else setProgress(target);
+  };
+
+  const activate = (obj: DeskObject, el: Element | null) => {
+    if (obj.target === 'car') {
+      // A tap or Enter drives it forward; at the end of the desk it goes back to the start.
+      const next = carX >= CAR_MAX - 1 ? CAR_MIN : Math.min(CAR_MAX, carX + 12);
+      setCarX(next);
+      setAnnounce(`Toy car ${Math.round(((next - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk.`);
+      return;
+    }
+    if (obj.target === 'books' || obj.target === 'papers' || obj.target === 'keys') {
+      if (panel !== obj.target) panelOpener.current = el;
+      setPanel(obj.target);
+      return;
+    }
+    if (obj.target === 'lamp') {
+      const next = !lampOn;
+      setLampOn(next);
+      setAnnounce(`Desk lamp ${next ? 'on' : 'off'}.`);
+      try {
+        localStorage.setItem(LAMP_KEY, next ? 'on' : 'off');
+      } catch {}
+      return;
+    }
+    if (obj.target === 'drawer-top' || obj.target === 'drawer-bottom') {
+      const next = drawer === obj.target ? null : obj.target;
+      setDrawer(next);
+      setAnnounce(next ? `${obj.name} open. Inside: ${next === 'drawer-top' ? 'the CV folder' : 'the case files'}.` : `${obj.name} closed.`);
+      return;
+    }
+    opener.current = el;
+    setPanel(null);
+    setOs(obj.target);
+  };
+
+  const closePanel = useCallback(() => {
+    setPanel(null);
+    setTimeout(() => (panelOpener.current as HTMLElement | SVGElement | null)?.focus?.({ preventScroll: true }), 0);
+  }, []);
+
+  /** Run a desk object by id, e.g. from the keys panel or a shortcut. */
+  const runObject = (id: string, el: Element | null = null) => {
+    const obj = deskObject(id);
+    if (!obj) return;
+    if (obj.target === 'car') {
+      document.querySelector<SVGElement>('[data-desk="car"]')?.focus();
+      return;
+    }
+    activate(obj, el ?? document.querySelector(`[data-desk="${id}"]`));
+  };
+
+  // Desk keys: only while focus is inside this section, never in a text field, and not with the OS open.
+  const onSectionKey = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (os || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('input,textarea,select,[contenteditable="true"],[role="tablist"]')) return;
+    const map: Record<string, string> = { m: 'monitor', b: 'books', p: 'papers', l: 'lamp', d: 'drawer-top' };
+    const id = map[e.key.toLowerCase()];
+    if (!id) return;
+    e.preventDefault();
+    runObject(id);
+  };
+
+  const closeOs = useCallback((thenGoTo?: string) => {
+    setOs(null);
+    setTimeout(() => {
+      if (thenGoTo) goToSection(thenGoTo);
+      else (opener.current as HTMLElement | SVGElement | null)?.focus?.({ preventScroll: true });
+    }, 30);
+  }, []);
+
+  const plus = 'pointer-events-none absolute h-3 w-3 text-st-ink/50 before:absolute before:left-1/2 before:top-0 before:h-3 before:w-px before:-translate-x-1/2 before:bg-current after:absolute after:left-0 after:top-1/2 after:h-px after:w-3 after:-translate-y-1/2 after:bg-current';
+
+  return (
+    <>
+      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} className={`relative text-st-ink ${pinned ? 'h-[300vh]' : ''}`}>
+        <div className={pinned ? 'sticky top-[65px] h-[calc(100svh-65px)]' : ''}>
+          <div className="relative mx-auto flex h-full max-w-[1440px] flex-col border-x border-st-line">
+            {/* Drafting marks */}
+            <span aria-hidden className={`${plus} -left-1.5 -top-1.5`} />
+            <span aria-hidden className={`${plus} -right-1.5 -top-1.5`} />
+            <span aria-hidden className={`${plus} -bottom-1.5 -left-1.5`} />
+            <span aria-hidden className={`${plus} -bottom-1.5 -right-1.5`} />
+
+            <div className="grid min-h-0 flex-1 lg:grid-cols-12">
+              {/* Left column: who, what, two actions */}
+              <div className="flex flex-col justify-between gap-10 border-st-line px-5 pb-8 pt-10 md:px-10 lg:col-span-5 lg:border-r lg:py-10">
+                <div>
+                  <p className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em]">
+                    <span>
+                      <span className="text-st-oxide">[01]</span> Dealflow Studio
+                    </span>
+                    <span className="flex items-center gap-2 text-st-mute">
+                      <span aria-hidden className="relative flex h-2 w-2">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-st-oxide/50 motion-reduce:animate-none" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-st-oxide" />
+                      </span>
+                      Open to new roles
+                    </span>
+                  </p>
+                  <h1 id="hero-title" className="mt-7 font-name text-[clamp(3rem,6vw,6.2rem)] font-extrabold leading-[0.9] tracking-[-0.035em]">
+                    <span className="block overflow-hidden pb-1">
+                      <span className="hero-rise block">Muhammad</span>
+                    </span>
+                    <span className="block overflow-hidden pb-1">
+                      <span className="hero-rise block [animation-delay:120ms]">Fayyaz</span>
+                    </span>
+                  </h1>
+                  <p className="mt-5 font-mono text-xs uppercase tracking-[0.16em] text-st-oxide">Business development · Upwork operations</p>
+                  <p className="mt-6 max-w-md text-[16px] leading-relaxed text-st-mute">
+                    From job post to <em className="font-display text-st-ink">client conversation</em>: lead research, qualification, tailored proposals and steady follow-up, run as one pipeline.
+                  </p>
+                  <div className="mt-8 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={(e) => activate(deskObject('monitor')!, e.currentTarget)}
+                      className="group flex items-center gap-3 bg-st-ink py-2 pl-5 pr-2 font-mono text-xs uppercase tracking-wider text-st-paper transition hover:bg-st-oxide"
+                    >
+                      Open the computer
+                      <span aria-hidden className="grid h-7 w-7 place-items-center border border-st-paper/30 transition group-hover:translate-x-0.5">
+                        ↗
+                      </span>
+                    </button>
+                    <a href="#contact" className="group flex items-center gap-3 border border-st-ink/25 py-2 pl-5 pr-2 font-mono text-xs uppercase tracking-wider transition hover:border-st-ink">
+                      Start a conversation
+                      <span aria-hidden className="grid h-7 w-7 place-items-center border border-st-ink/20 transition group-hover:translate-x-0.5">
+                        →
+                      </span>
+                    </a>
+                  </div>
+                </div>
+                <dl className="grid grid-cols-3 gap-4 border-t border-st-line pt-5 font-mono text-[10px] uppercase tracking-wider text-st-mute">
+                  {[
+                    ['Experience', careerLabel],
+                    ['Now', 'EurosHub'],
+                    ['Report', '59 bids · 160+ f/u'],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd className="mt-1.5 normal-case tracking-normal text-st-ink">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+
+              {/* Right column: the drawing */}
+              <div ref={drawingRef} className={`relative min-h-0 lg:col-span-7 ${pinned ? '' : 'aspect-[10/9] border-t border-st-line lg:aspect-auto lg:border-t-0'}`}>
+                <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(22,24,27,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(22,24,27,0.045)_1px,transparent_1px)] bg-[size:32px_32px]" />
+                <p className="absolute left-4 top-4 z-10 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute md:left-6 md:top-5">
+                  Fig. 01 · Desk, isometric · {STAGES[stage].label}
+                </p>
+                <div className="absolute inset-0 px-2 pb-2 pt-10 md:px-6">
+                  <IsoDesk
+                    progress={progress}
+                    openTop={openTop}
+                    openBottom={openBottom}
+                    lamp={lamp}
+                    lampOn={lampOn}
+                    drawer={drawer}
+                    active={active}
+                    onActive={setActive}
+                    onActivate={activate}
+                    carX={carX}
+                    onCarMove={setCarX}
+                  />
+                </div>
+                {panel && <DeskPanel id={panel} onClose={closePanel} onRun={(id) => runObject(id)} onOpenReport={() => { panelOpener.current = null; setPanel(null); opener.current = document.querySelector('[data-desk="papers"]'); setOs('overview'); }} />}
+              </div>
+
+              {/* Small screens: the same objects as plain buttons (also the fallback if the drawing cannot be used). */}
+              <div className="border-t border-st-line px-5 py-4 lg:hidden">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-st-mute">On the desk</p>
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {DESK_OBJECTS.filter((o) => !o.inside || o.inside === drawer).map((o) => (
+                    <li key={o.id}>
+                      <button
+                        type="button"
+                        onClick={(e) => activate(o, e.currentTarget)}
+                        aria-pressed={o.target === 'lamp' ? lampOn : o.target === 'drawer-top' || o.target === 'drawer-bottom' ? drawer === o.target : undefined}
+                        className="border border-st-ink/20 bg-st-paper px-2.5 py-1.5 text-xs transition hover:border-st-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-st-oxide aria-pressed:bg-st-ink aria-pressed:text-st-paper"
+                      >
+                        <span className="mr-1 font-mono text-[10px] text-st-oxide">{o.key}</span>
+                        {o.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {/* Bottom bar: render stages, hint, scroll cue */}
+            <div className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] md:px-10">
+              <ol className="flex items-center gap-1" aria-label="Drawing stages">
+                {STAGES.map((s, i) => (
+                  <li key={s.n}>
+                    <button
+                      type="button"
+                      onClick={() => goToStage(i)}
+                      aria-current={stage === i ? 'step' : undefined}
+                      className={`flex items-center gap-2 px-2 py-1 transition ${stage === i ? 'text-st-ink' : 'text-st-ink/45 hover:text-st-ink'}`}
+                    >
+                      <span aria-hidden className={`h-1.5 w-1.5 ${stage >= i ? 'bg-st-oxide' : 'border border-st-ink/40'}`} />
+                      {s.n} {s.label}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <p className="hidden text-st-mute md:block">Select the screen, keyboard, books, papers, lamp or drawers · drag the toy car</p>
+              <p aria-live="polite" className="text-st-oxide">
+                {announce || (pinned && stage < 2 ? 'Scroll to render ↓' : `Verified report · ${REPORT_PERIOD}`)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p className="sr-only">{profile.availability}.</p>
+      {os && <StudioOS view={os} onNavigate={setOs} onClose={closeOs} />}
+    </>
+  );
+}

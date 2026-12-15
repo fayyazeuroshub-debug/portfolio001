@@ -1,0 +1,123 @@
+/**
+ * Content for "The Dealflow Studio". Facts come only from the CV (profile.ts) and the
+ * 15–27 Aug 2026 performance report (report.ts). Anything not documented is an
+ * explicit placeholder. No clients, metrics or results are invented.
+ */
+
+export const SECTIONS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'services', label: 'Services' },
+  { id: 'cases', label: 'Case studies' },
+  { id: 'process', label: 'Process' },
+  { id: 'about', label: 'About' },
+  { id: 'contact', label: 'Contact' },
+] as const;
+export type SectionId = (typeof SECTIONS)[number]['id'];
+
+export const services = [
+  {
+    title: 'Lead research',
+    text: 'Daily review of the Upwork job feed and invitations, filtered for fit before any time is spent on a proposal.',
+    points: ['Job-feed and invite triage', 'Fit, scope and timeline checks', 'A shortlist worth bidding on'],
+  },
+  {
+    title: 'Prospect qualification',
+    text: 'Reading each client’s history, budget signals and competition, so only real opportunities get a proposal.',
+    points: ['Client history and hiring signals', 'Budget, scope and competition check', 'The best-matched profile chosen'],
+  },
+  {
+    title: 'Tailored proposals',
+    text: 'Proposals built from the client’s requirements: their problem first, then a clear, relevant plan.',
+    points: ['Requirement analysis', 'Problem-first structure', 'Profile-specific positioning'],
+  },
+  {
+    title: 'Follow-ups',
+    text: 'Timely, personalised follow-ups that keep active threads moving instead of letting them go cold.',
+    points: ['Daily thread monitoring', 'Personalised messages', 'Meetings booked when a lead is ready'],
+  },
+  {
+    title: 'Pipeline management',
+    text: 'Every opportunity tracked from invite to discussion, with daily end-of-day reporting.',
+    points: ['Invite and bid tracking', 'Stage updates for each lead', 'Daily EOD reports'],
+  },
+  {
+    title: 'Client coordination',
+    text: 'Clear communication between the client and the internal team once work begins.',
+    points: ['Stakeholder communication', 'Hand-off to the delivery team', 'Progress monitoring'],
+  },
+];
+
+export const processSteps = [
+  { n: '01', title: 'Research', text: 'Scan the feed and invitations; check scope, budget, timeline and competition.' },
+  { n: '02', title: 'Qualify', text: 'Keep only the jobs that fit, and match each to the strongest profile.' },
+  { n: '03', title: 'Propose', text: 'Write a tailored proposal around the client’s actual problem.' },
+  { n: '04', title: 'Follow up', text: 'Keep every active thread moving with timely, personal follow-ups.' },
+  { n: '05', title: 'Coordinate', text: 'Hand qualified clients to the team, keep communication clear, report daily.' },
+];
+
+export type Basis = 'verified' | 'cv' | 'placeholder';
+
+export type CaseStudy = {
+  id: string;
+  title: string;
+  context: string;
+  basis: Basis;
+  challenge: string;
+  action: string[];
+  outcome: string[];
+};
+
+export const cases: CaseStudy[] = [
+  {
+    id: 'sprint',
+    title: 'Two-week bidding sprint across nine profiles',
+    context: 'EurosHub · 15–27 Aug 2026',
+    basis: 'verified',
+    challenge: 'Keep invitations, bids and follow-ups moving across nine Upwork profiles at once, without losing quality or reporting discipline.',
+    action: [
+      'Researched the job feed daily and checked scope and timeline before every bid.',
+      'Matched each opportunity to the most relevant profile.',
+      'Filed an end-of-day report every working day in the required format.',
+    ],
+    outcome: ['59 bids submitted', '160+ client follow-ups', '7+ leads moved to discussion or a test task', 'EOD reports on 10 of 10 working days'],
+  },
+  {
+    id: 'followups',
+    title: 'Personalised follow-up programme',
+    context: 'EurosHub · Aug 2026',
+    basis: 'verified',
+    challenge: 'Active threads across many profiles go cold without steady, relevant follow-up.',
+    action: [
+      'Monitored every active thread daily.',
+      'Wrote follow-ups that referenced each client’s specific project.',
+      'Booked a client meeting without being prompted.',
+    ],
+    outcome: ['160+ follow-ups logged in the period, most of them personalised', '7+ leads in discussion or test-task stage'],
+  },
+  {
+    id: 'cel',
+    title: 'Outreach and brand support',
+    context: 'CEL · Jan 2023 – Sep 2024',
+    basis: 'cv',
+    challenge: 'Support business development while keeping the brand visible and consistent.',
+    action: ['Managed client communications and supported outreach.', 'Designed marketing materials and social content.', 'Coordinated with creative and technical teams.'],
+    outcome: ['[Placeholder] Results were not quantified in the source documents. Add a verified outcome here.'],
+  },
+  {
+    id: 'client',
+    title: '[Placeholder] Client case study',
+    context: 'Add with the client’s permission',
+    basis: 'placeholder',
+    challenge: '[Placeholder] The client’s situation before the engagement.',
+    action: ['[Placeholder] What was researched, proposed and coordinated.'],
+    outcome: ['[Placeholder] A verified, client-approved result.'],
+  },
+];
+
+/** Facts not yet documented. Shown as labelled placeholders, never filled with guesses. */
+export const placeholders = [
+  { label: 'Job Success Score', note: 'Add when verified' },
+  { label: 'Client testimonials', note: 'Add approved quotes' },
+  { label: 'Lifetime totals', note: 'Only period results are published' },
+  { label: 'Upwork profile link', note: 'Add the public profile URL' },
+];
