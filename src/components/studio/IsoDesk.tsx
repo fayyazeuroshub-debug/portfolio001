@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, DESK_PEEK, deskObject, type DeskObject } from '@/data/studioDesk';
 import { easeOut, prefersReduced, useTween } from './motion';
+import { drawPixelated, drawTiles, makeGrid, snapshotRender, type MosaicGrid } from './mosaic';
 
 /**
  * The Dealflow desk as an isometric technical drawing, built from simple boxes in a 3D grid
@@ -531,8 +532,8 @@ const CALLOUTS: { id: string; letter: string; text: string; at: [number, number,
 
 export type IsoDeskProps = {
   progress: number;
-  /** Drawing stage, eased: 0 line, 1 shade, 2 render (fractions while it crossfades). */
-  stageT: number;
+  /** Drawing stage from the scroll position: 0 line, 1 mosaic, 2 render. */
+  stage: number;
   openTop: number;
   openBottom: number;
   lamp: number;
@@ -551,7 +552,7 @@ export type IsoDeskProps = {
   keyPulse: number;
 };
 
-export function IsoDesk({ progress, stageT, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, carGoal, onCarMove, intro, keyPulse }: IsoDeskProps) {
+export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, carGoal, onCarMove, intro, keyPulse }: IsoDeskProps) {
   const uid = useId().replace(/:/g, '');
   const hatch = `hatch-${uid}`;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -563,7 +564,72 @@ export function IsoDesk({ progress, stageT, openTop, openBottom, lamp, lampOn, d
   // Object responses: the screen's chart builds as the render arrives and replays softly on hover;
   // the lead map's points swell on hover; the keyboard dips on hover and on each desk key.
   const flash = useFlash(keyPulse);
-  const screenIn = Math.min(k01(stageT - 1), k01((progress - 0.6) / 0.15));
+  // Transition phase between stages: 0 line · 0–1 mosaic tiles appear · 1 full mosaic · 1–2 blocks shrink · 2 render.
+  // It runs on time (not scroll) once the scroll crosses a stage threshold, and runs back the same way.
+  const [phi, setPhi] = useState(0);
+  const phiRef = useRef(0);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const gridRef = useRef<MosaicGrid | null>(null);
+  const [snapV, setSnapV] = useState(0);
+  const snapping = useRef(false);
+  const takeSnap = useCallback(async () => {
+    const svg = svgRef.current;
+    if (!svg || snapping.current) return;
+    snapping.current = true;
+    const img = await snapshotRender(svg);
+    snapping.current = false;
+    if (img) {
+      imgRef.current = img;
+      gridRef.current = null;
+      setSnapV((v) => v + 1);
+    }
+  }, []);
+  useEffect(() => {
+    const target = stage;
+    if (rm) {
+      phiRef.current = target;
+      setPhi(target);
+      return;
+    }
+    let raf = 0;
+    let last = performance.now();
+    let waiting = false;
+    const step = (t: number) => {
+      const dt = Math.max(0, Math.min(0.05, (t - last) / 1000));
+      last = t;
+      let p = phiRef.current;
+      if (p === target) return;
+      // Leaving the line or the render needs a fresh snapshot of the colour layer first.
+      if ((p === 0 || p === 2) && !imgRef.current) {
+        if (!waiting) {
+          waiting = true;
+          takeSnap().then(() => {
+            waiting = false;
+            last = performance.now();
+            raf = requestAnimationFrame(step);
+          });
+        }
+        return;
+      }
+      const up = target > p;
+      const inTiles = p < 1 || (p === 1 && !up);
+      const rate = inTiles ? (up ? 1 / 0.7 : 1 / 0.3) : 1 / 0.5;
+      p = up ? Math.min(target, p + rate * dt) : Math.max(target, p - rate * dt);
+      // Stop exactly on the full mosaic before carrying on, so both halves play in order.
+      if ((phiRef.current < 1 && p > 1) || (phiRef.current > 1 && p < 1)) p = 1;
+      phiRef.current = p;
+      setPhi(p);
+      if (p !== target) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [stage, rm, takeSnap]);
+  // At rest on the line or the render, the next transition takes a new snapshot (the scene may have changed).
+  useEffect(() => {
+    if (phi === 0 || phi === 2) imgRef.current = null;
+  }, [phi === 0 || phi === 2]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mosaicOn = phi > 0 && phi < 2;
+  const screenIn = phi >= 2 ? k01((progress - 0.6) / 0.15) : 0;
   const screenHover = useTween(active === 'monitor' ? 1 : 0, 520);
   const fx: Fx = {
     screen: Math.min(screenIn, 1 - 0.35 * Math.sin(Math.PI * screenHover) * (active === 'monitor' ? 1 : 0)),
@@ -629,12 +695,57 @@ export function IsoDesk({ progress, stageT, openTop, openBottom, lamp, lampOn, d
   const camRef = useRef<SVGGElement>(null);
   const peekId = dragging ? 'car' : active;
 
-  // Stages switch at scroll thresholds and crossfade over a fixed time (stageT is already eased).
-  const shadeO = clamp01(stageT);
-  const renderO = clamp01(stageT - 1);
+  // Draw the mosaic for the current phase.
+  const cvRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = cvRef.current, svg = svgRef.current, img = imgRef.current;
+    if (!cv || !svg) return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    if (!mosaicOn || !img) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      return;
+    }
+    const w = svg.clientWidth, h = svg.clientHeight;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      gridRef.current = null;
+    }
+    const B = Math.max(12, Math.round(w / 22));
+    if (phi <= 1) {
+      if (!gridRef.current || gridRef.current.block !== B) gridRef.current = makeGrid(img, w, h, B);
+      if (gridRef.current) drawTiles(ctx, gridRef.current, phi, dpr);
+    } else {
+      // Block size shrinks geometrically from B to 1 pixel.
+      const block = Math.max(1, B * Math.pow(1 / B, phi - 1));
+      drawPixelated(ctx, img, w, h, Math.round(block), dpr);
+    }
+  }, [phi, snapV, mosaicOn]);
+
+  // Keep the held mosaic in step with the scene (lamp, drawers, car) and the drawing's size.
+  const sceneKey = `${lampOn}|${drawer}|${Math.round(carGoal)}`;
+  useEffect(() => {
+    if (phi !== 1) return;
+    const t = setTimeout(() => takeSnap(), 150);
+    return () => clearTimeout(t);
+  }, [sceneKey, phi === 1]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (phiRef.current > 0 && phiRef.current < 2) takeSnap();
+    });
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, [takeSnap]);
+
+  // The line fades as the tiles cover it; the colour layer shows once the mosaic has sharpened.
+  const renderO = phi >= 2 ? 1 : 0;
   // Labels show from the start and fade out as the shading takes over (40–50% of the pinned scroll).
   const calloutO = 1 - clamp01((progress - 0.4) / 0.1);
-  const lineO = 1 - 0.7 * renderO;
+  const lineO = phi >= 2 ? 0.3 : phi >= 1 ? 0 : 1 - phi;
 
   const area = (h: Pt[]) => Math.abs(h.reduce((a, q, i) => { const n = h[(i + 1) % h.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
   const objs = DESK_OBJECTS.filter((o) => hulls.has(o.id)).sort((a, b) => area(hulls.get(b.id)!) - area(hulls.get(a.id)!));
@@ -707,78 +818,9 @@ export function IsoDesk({ progress, stageT, openTop, openBottom, lamp, lampOn, d
     }
   };
 
-  return (
-    <svg ref={svgRef} viewBox={viewBox.join(' ')} className={`h-full w-full select-none ${dragging ? 'cursor-grabbing' : ''}`} preserveAspectRatio="xMidYMid meet" role="group" aria-labelledby={`${uid}-t`}>
-      <title id={`${uid}-t`}>A business development desk, drawn in isometric. Every object is a button; the toy car can be dragged.</title>
-      <defs>
-        <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <line x1="0" y1="0" x2="0" y2="5" stroke="rgba(22,24,27,0.32)" strokeWidth="1" />
-        </pattern>
-        <linearGradient id="lamp-cone" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffd9a3" stopOpacity="0.75" />
-          <stop offset="1" stopColor="#ffd9a3" stopOpacity="0.05" />
-        </linearGradient>
-        <radialGradient id="lamp-pool">
-          <stop offset="0" stopColor="#ffcf8a" stopOpacity="0.7" />
-          <stop offset="1" stopColor="#ffcf8a" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      <g ref={camRef}>
-      <g ref={artRef}>
-      <g aria-hidden>
-        <g opacity={lineO}>
-          <LayerArt prims={prims} L="line" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
-        </g>
-        {shadeO > 0 && (
-          <g opacity={shadeO * (1 - renderO)}>
-            <LayerArt prims={prims} L="shade" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
-          </g>
-        )}
-        {renderO > 0 && (
-          <g opacity={renderO}>
-            <LayerArt prims={prims} L="render" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
-          </g>
-        )}
-        {renderO > 0.3 && (
-          <g opacity={(renderO - 0.3) * 0.6}>
-            {/* Ink edges over the colour, so the render keeps its drawn character. */}
-            <LayerArt prims={prims.filter((p) => p.box)} L="line" hatch={hatch} intro={intro} lift={active} />
-          </g>
-        )}
-      </g>
-
-      {/* Callouts (large screens). */}
-      {/* Undo the camera scale here: anchors follow the camera, label boxes keep their size and stay in frame. */}
-      <g ref={callRef}>
-      <g>
-      <g aria-hidden className="hidden lg:inline" opacity={k01((intro - 0.55) / 0.45) * calloutO} visibility={calloutO <= 0 ? 'hidden' : undefined} style={{ fontFamily: 'var(--font-mono)' }}>
-        {CALLOUTS.map((c) => {
-          const [ax, ay] = P(...c.at);
-          const w = c.text.length * 6.9 + 34;
-          const lx = Math.min(vx + vw - 6 - (c.side === 'r' ? w : 0), Math.max(vx + 6 + (c.side === 'l' ? w : 0), ax + c.dx));
-          const ly = Math.min(vy + vh - 14, Math.max(vy + 14, ay + c.dy));
-          const on = active === c.id || (c.id === 'drawer-top' && (active === 'drawer-bottom' || active === 'cv' || active === 'casefiles'));
-          const bx = c.side === 'l' ? lx - w : lx;
-          return (
-            <g key={c.id} opacity={on ? 1 : 0.85}>
-              <polyline points={`${ax},${ay} ${lx},${ay + c.dy * 0.6} ${lx},${ly}`} fill="none" stroke={on ? OXIDE : INK} strokeDasharray="3 4" strokeWidth={1} />
-              <circle cx={ax} cy={ay} r={3.2} fill={on ? OXIDE : INK} />
-              <rect x={bx} y={ly - 11} width={w} height={22} fill={on ? INK : '#f7f5f0'} stroke={INK} strokeWidth={1} />
-              <text x={bx + 9} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : OXIDE}>
-                [{deskObject(c.id)?.key}]
-              </text>
-              <text x={bx + 33} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : INK} letterSpacing="0.04em">
-                {c.text.toUpperCase()}
-              </text>
-            </g>
-          );
-        })}
-      </g>
-      </g>
-
-      </g>
-
+  // Highlight, car lane and peek label. While the mosaic covers the drawing they move to a layer above it.
+  const overlays = (
+    <>
       {/* Highlight of the hovered or focused object (fades in), plus a one-line peek beside it. */}
       {active && hulls.get(active) && (
         <polygon
@@ -831,6 +873,76 @@ export function IsoDesk({ progress, stageT, openTop, openBottom, lamp, lampOn, d
         );
       })()}
 
+    </>
+  );
+
+  return (
+    <div className="relative h-full w-full">
+    <svg ref={svgRef} viewBox={viewBox.join(' ')} className={`h-full w-full select-none ${dragging ? 'cursor-grabbing' : ''}`} preserveAspectRatio="xMidYMid meet" role="group" aria-labelledby={`${uid}-t`}>
+      <title id={`${uid}-t`}>A business development desk, drawn in isometric. Every object is a button; the toy car can be dragged.</title>
+      <defs>
+        <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="5" stroke="rgba(22,24,27,0.32)" strokeWidth="1" />
+        </pattern>
+        <linearGradient id="lamp-cone" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffd9a3" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#ffd9a3" stopOpacity="0.05" />
+        </linearGradient>
+        <radialGradient id="lamp-pool">
+          <stop offset="0" stopColor="#ffcf8a" stopOpacity="0.7" />
+          <stop offset="1" stopColor="#ffcf8a" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      <g ref={camRef}>
+      <g ref={artRef}>
+      <g aria-hidden data-art="">
+        <g data-layer="line" opacity={lineO}>
+          <LayerArt prims={prims} L="line" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
+        </g>
+        {/* The colour layer stays mounted (hidden) so the mosaic can be made from it at any time. */}
+        <g data-layer="render" opacity={renderO} visibility={renderO ? undefined : 'hidden'}>
+          <LayerArt prims={prims} L="render" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
+        </g>
+        <g data-layer="edges" opacity={renderO * 0.42} visibility={renderO ? undefined : 'hidden'}>
+          {/* Ink edges over the colour, so the render keeps its drawn character. */}
+          <LayerArt prims={prims.filter((p) => p.box)} L="line" hatch={hatch} intro={intro} lift={active} />
+        </g>
+      </g>
+
+      {/* Callouts (large screens). */}
+      {/* Undo the camera scale here: anchors follow the camera, label boxes keep their size and stay in frame. */}
+      <g ref={callRef}>
+      <g>
+      <g aria-hidden className="hidden lg:inline" opacity={k01((intro - 0.55) / 0.45) * calloutO} visibility={calloutO <= 0 ? 'hidden' : undefined} style={{ fontFamily: 'var(--font-mono)' }}>
+        {CALLOUTS.map((c) => {
+          const [ax, ay] = P(...c.at);
+          const w = c.text.length * 6.9 + 34;
+          const lx = Math.min(vx + vw - 6 - (c.side === 'r' ? w : 0), Math.max(vx + 6 + (c.side === 'l' ? w : 0), ax + c.dx));
+          const ly = Math.min(vy + vh - 14, Math.max(vy + 14, ay + c.dy));
+          const on = active === c.id || (c.id === 'drawer-top' && (active === 'drawer-bottom' || active === 'cv' || active === 'casefiles'));
+          const bx = c.side === 'l' ? lx - w : lx;
+          return (
+            <g key={c.id} opacity={on ? 1 : 0.85}>
+              <polyline points={`${ax},${ay} ${lx},${ay + c.dy * 0.6} ${lx},${ly}`} fill="none" stroke={on ? OXIDE : INK} strokeDasharray="3 4" strokeWidth={1} />
+              <circle cx={ax} cy={ay} r={3.2} fill={on ? OXIDE : INK} />
+              <rect x={bx} y={ly - 11} width={w} height={22} fill={on ? INK : '#f7f5f0'} stroke={INK} strokeWidth={1} />
+              <text x={bx + 9} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : OXIDE}>
+                [{deskObject(c.id)?.key}]
+              </text>
+              <text x={bx + 33} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : INK} letterSpacing="0.04em">
+                {c.text.toUpperCase()}
+              </text>
+            </g>
+          );
+        })}
+      </g>
+      </g>
+
+      </g>
+
+      {!mosaicOn && overlays}
+
       {/* The buttons: invisible hulls, small objects last so they sit on top. */}
       <g>
         {objs.map((o) => (
@@ -864,6 +976,13 @@ export function IsoDesk({ progress, stageT, openTop, openBottom, lamp, lampOn, d
       </g>
       </g>
     </svg>
+      <canvas ref={cvRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ visibility: mosaicOn ? 'visible' : 'hidden' }} />
+      {mosaicOn && (
+        <svg aria-hidden viewBox={viewBox.join(' ')} preserveAspectRatio="xMidYMid meet" className="pointer-events-none absolute inset-0 h-full w-full">
+          {overlays}
+        </svg>
+      )}
+    </div>
   );
 }
 

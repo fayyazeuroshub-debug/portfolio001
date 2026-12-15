@@ -19,9 +19,8 @@ const STAGES = [
   { n: '02', label: 'Shade', at: 0.45 },
   { n: '03', label: 'Render', at: 0.62 },
 ] as const;
-// Scroll thresholds for the stages (share of the pinned scroll). Past them the stage crossfades over STAGE_MS.
+// Scroll thresholds for the stages (share of the pinned scroll). Crossing one plays a timed transition.
 const stageOf = (p: number) => (p < 0.34 ? 0 : p < 0.6 ? 1 : 2);
-const STAGE_MS = 700;
 /** One tap moves the car about a fifth of its lane. */
 const CAR_STEP = 14;
 const smooth = (a: number, b: number, v: number) => {
@@ -147,7 +146,6 @@ export function StudioHero() {
   }, [pinned]);
 
   const stage = stageOf(progress);
-  const stageT = useTween(stage, STAGE_MS);
 
   // Large screens, last part of the pin: the text column and bottom bar step aside and the drawing zooms
   // into the monitor until its screen fills the frame. Skipped with reduced motion.
@@ -366,7 +364,7 @@ export function StudioHero() {
                 <div className="absolute inset-0 px-2 pb-2 pt-10 md:px-6">
                   <IsoDesk
                     progress={progress}
-                    stageT={stageT}
+                    stage={stage}
                     openTop={openTop}
                     openBottom={openBottom}
                     lamp={lamp}
