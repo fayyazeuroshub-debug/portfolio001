@@ -4,7 +4,8 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { careerLabel, profile } from '@/data/profile';
 import { REPORT_PERIOD } from '@/data/report';
-import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, type DeskObject, type DeskPanelId } from '@/data/studioDesk';
+import { CAR_DRIVE_END, CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, type DeskObject, type DeskPanelId } from '@/data/studioDesk';
+import { DeskCursor, useDeskCursor } from './DeskCursor';
 import { DeskPanel } from './DeskPanel';
 import { IsoDesk } from './IsoDesk';
 import { useDamped, useOnce, useTween } from './motion';
@@ -41,6 +42,7 @@ function goToSection(id: string) {
 
 export function StudioHero() {
   const sectionRef = useRef<HTMLElement>(null);
+  const cursorOn = useDeskCursor();
   const drawingRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
   const [scrollP, setProgress] = useState(0);
@@ -52,11 +54,17 @@ export function StudioHero() {
   const [announce, setAnnounce] = useState('');
   const [os, setOs] = useState<OsView | null>(null);
   const [panel, setPanel] = useState<DeskPanelId | null>(null);
-  const [carTarget, setCarX] = useState<number>(CAR_START);
-  // The car glides to where it is dragged or sent; the scene eases after the scroll.
-  const carX = useDamped(carTarget, 0.3);
   // Scroll-linked values trail the scroll position slightly (about a second to settle), like a scrubbed timeline.
   const progress = useDamped(scrollP, 0.06);
+  // The car's own position (from dragging, taps and keys) plus the distance scrolling has driven it, kept on the lane.
+  // Scrolling down drives it forward over the first part of the scene; scrolling back up drives it back.
+  const [carBase, setCarBase] = useState<number>(CAR_START);
+  const drive = Math.min(1, Math.max(0, progress / CAR_DRIVE_END)) * (CAR_MAX - CAR_MIN);
+  const driveRef = useRef(drive);
+  driveRef.current = drive;
+  const carTarget = Math.min(CAR_MAX, Math.max(CAR_MIN, carBase + drive));
+  const setCarX = useCallback((x: number) => setCarBase(Math.min(CAR_MAX, Math.max(CAR_MIN, x)) - driveRef.current), []);
+  const carX = useDamped(carTarget, 0.3);
   const intro = useOnce(seen, 1500);
   const opener = useRef<Element | null>(null);
   const panelOpener = useRef<Element | null>(null);
@@ -282,7 +290,8 @@ export function StudioHero() {
 
   return (
     <>
-      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-65px)]' : ''}`}>
+      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-65px)]' : ''} ${cursorOn ? 'cursor-none [&_*]:!cursor-none' : ''}`}>
+        <DeskCursor sectionRef={sectionRef} on={cursorOn} />
         <div ref={frameRef} className={pinned ? 'sticky top-[65px] h-[calc(100svh-65px)] overflow-hidden' : ''}>
           <div className="relative mx-auto flex h-full max-w-[1440px] flex-col border-x border-st-line">
             {/* Drafting marks */}

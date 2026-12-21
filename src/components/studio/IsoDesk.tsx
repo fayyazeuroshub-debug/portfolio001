@@ -552,6 +552,9 @@ export type IsoDeskProps = {
   keyPulse: number;
 };
 
+/** One-word verb the desk's custom cursor shows over each kind of object. */
+const CURSOR_VERB: Record<string, string> = { car: 'Drag', lamp: 'Switch', keys: 'Press', books: 'Read', papers: 'Read', notes: 'Write' };
+
 export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, carGoal, onCarMove, intro, keyPulse }: IsoDeskProps) {
   const uid = useId().replace(/:/g, '');
   const hatch = `hatch-${uid}`;
@@ -958,6 +961,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
             role={o.target === 'car' ? 'slider' : 'button'}
             tabIndex={0}
             data-desk={o.id}
+            data-cursor={CURSOR_VERB[o.target] ?? 'Open'}
             aria-label={label(o)}
             aria-valuemin={o.target === 'car' ? CAR_MIN : undefined}
             aria-valuemax={o.target === 'car' ? CAR_MAX : undefined}

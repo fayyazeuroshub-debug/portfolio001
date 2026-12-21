@@ -103,4 +103,7 @@ export const DESK_KEYS: { key: string; label: string; object: string }[] = [
 /** Toy car lane along the front of the desk, in desk units. */
 export const CAR_MIN = 4;
 export const CAR_MAX = 78;
-export const CAR_START = 60;
+/** Where the car rests before any scrolling: the start of its lane. Scrolling drives it forward from here. */
+export const CAR_START = CAR_MIN;
+/** Share of the scroll scene over which the car drives the whole lane. */
+export const CAR_DRIVE_END = 0.6;
