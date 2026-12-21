@@ -81,13 +81,22 @@ export function DeskCursor({ sectionRef, on }: { sectionRef: RefObject<HTMLEleme
     const onLeave = () => {
       box.style.opacity = '0';
       shown = false;
+      setMode('');
     };
     setMode('');
     section.addEventListener('pointermove', onMove, { passive: true });
+    // Hide on leaving the section, a cancelled pointer, the window losing focus, or the tab being hidden.
+    const onHidden = () => document.visibilityState === 'hidden' && onLeave();
     section.addEventListener('pointerleave', onLeave);
+    section.addEventListener('pointercancel', onLeave);
+    window.addEventListener('blur', onLeave);
+    document.addEventListener('visibilitychange', onHidden);
     return () => {
       section.removeEventListener('pointermove', onMove);
       section.removeEventListener('pointerleave', onLeave);
+      section.removeEventListener('pointercancel', onLeave);
+      window.removeEventListener('blur', onLeave);
+      document.removeEventListener('visibilitychange', onHidden);
       cancelAnimationFrame(raf);
       box.style.opacity = '0';
     };

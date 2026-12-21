@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { careerLabel, profile } from '@/data/profile';
 import { REPORT_PERIOD } from '@/data/report';
 import { CAR_DRIVE_END, CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, type DeskObject, type DeskPanelId } from '@/data/studioDesk';
+import { CAR_CREDIT } from '@/data/carModel';
 import { DeskCursor, useDeskCursor } from './DeskCursor';
 import { DeskPanel } from './DeskPanel';
 import { IsoDesk } from './IsoDesk';
@@ -369,6 +370,22 @@ export function StudioHero() {
                 <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(22,24,27,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(22,24,27,0.045)_1px,transparent_1px)] bg-[size:32px_32px]" />
                 <p className="absolute left-4 top-4 z-10 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute md:left-6 md:top-5">
                   Fig. 01 · Desk, isometric · {STAGES[stage].label}
+                </p>
+                {/* Attribution for the toy car's 3D model (CC BY 4.0). */}
+                <p className="absolute bottom-3 right-4 z-10 max-w-[80%] text-right font-mono text-[9px] leading-snug tracking-[0.04em] text-st-mute md:bottom-auto md:right-6 md:top-5 md:max-w-[55%]">
+                  Toy car after{' '}
+                  <a href={CAR_CREDIT.source} target="_blank" rel="noopener noreferrer" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
+                    “{CAR_CREDIT.title}”
+                  </a>{' '}
+                  by{' '}
+                  <a href={CAR_CREDIT.authorUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
+                    {CAR_CREDIT.author}
+                  </a>
+                  ,{' '}
+                  <a href={CAR_CREDIT.licenseUrl} target="_blank" rel="noopener noreferrer license" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
+                    {CAR_CREDIT.license}
+                  </a>
+                  , simplified and recoloured
                 </p>
                 <div className="absolute inset-0 px-2 pb-2 pt-10 md:px-6">
                   <IsoDesk

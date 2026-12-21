@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, DESK_PEEK, deskObject, type DeskObject } from '@/data/studioDesk';
 import { easeOut, prefersReduced, useTween } from './motion';
+import { CAR_FILLS, CAR_LINES, CAR_SILHOUETTE } from '@/data/carModel';
 import { drawPixelated, drawTiles, makeGrid, snapshotRender, type MosaicGrid } from './mosaic';
 
 /**
@@ -400,30 +401,29 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
   // The car pitches a little with its speed (lag between where it is and where it is going).
   const [pvx, pvy] = P(cx + 7, 67.5, 77.6);
   const carTf = fx.carTilt ? `rotate(${fx.carTilt.toFixed(2)} ${pvx.toFixed(1)} ${pvy.toFixed(1)})` : undefined;
+  // The car is a flat isometric projection of a 3D model (see CAR_CREDIT), placed by its rear corner on the desk top.
+  const [ox, oy] = P(cx, 64.5, 77.6);
   add({
-    key: 'car-body',
+    key: 'car',
     id: 'car',
-    box: [cx, cx + 14, 64, 71, 77.6, 80.6],
-    color: '#b4462b',
     tf: carTf,
     // A larger invisible touch area around the small car.
-    hull: [P(cx - 7, 59, 77), P(cx + 21, 59, 77), P(cx + 21, 77, 77), P(cx - 7, 77, 77), P(cx + 7, 68, 94)],
-  });
-  add({
-    key: 'car-cabin',
-    id: 'car',
-    box: [cx + 4, cx + 10, 64.8, 70.2, 80.6, 83.6],
-    color: '#f3efe6',
-    tf: carTf,
+    hull: [P(cx - 4, 59, 77), P(cx + 18, 59, 77), P(cx + 18, 77, 77), P(cx - 4, 77, 77), P(cx + 7, 68, 92)],
     draw: (L) => (
-      <g transform={frontM(cx, 71, 80.6)}>
-        {[3, 11].map((wx) => (
-          <g key={wx}>
-            <circle cx={wx} cy={3} r={1.7} fill={L === 'line' ? PAPER : INK} stroke={INK} strokeWidth={0.9} {...ns} />
-            <line x1={wx} y1={3} x2={wx + 1.3 * Math.cos(cx / 2.2)} y2={3 + 1.3 * Math.sin(cx / 2.2)} stroke={L === 'line' ? INK : '#d8d2c6'} strokeWidth={0.7} {...ns} />
-          </g>
-        ))}
-        <circle cx={0.8} cy={1} r={0.5} fill={L === 'line' ? INK : '#ffd9a3'} />
+      <g transform={`translate(${ox.toFixed(2)} ${oy.toFixed(2)})`}>
+        {L === 'render' ? (
+          <>
+            {CAR_FILLS.map((f) => (
+              <path key={f.c} d={f.d} fill={f.c} stroke={f.c} strokeWidth={0.35} strokeLinejoin="round" />
+            ))}
+            <path d={CAR_LINES} fill="none" stroke="rgba(22,24,27,0.35)" strokeWidth={0.3} strokeLinecap="round" />
+          </>
+        ) : (
+          <>
+            <path d={CAR_SILHOUETTE} fill={PAPER} stroke={PAPER} strokeWidth={0.4} strokeLinejoin="round" />
+            <path d={CAR_LINES} fill="none" stroke={INK} strokeWidth={0.55} strokeLinecap="round" strokeLinejoin="round" />
+          </>
+        )}
       </g>
     ),
   });
