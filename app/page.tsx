@@ -30,11 +30,11 @@ export default function Home() {
       <StudioHeader />
       <main id="main">
         <StudioHero />
+        <About />
         <Overview />
         <Services />
         <CaseStudies />
         <Process />
-        <About />
         <Contact />
       </main>
     </div>

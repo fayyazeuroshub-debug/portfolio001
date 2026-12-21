@@ -741,7 +741,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
     if (phi === 0 || phi === 2) imgRef.current = null;
   }, [phi === 0 || phi === 2]); // eslint-disable-line react-hooks/exhaustive-deps
   const mosaicOn = phi > 0 && phi < 2;
-  const screenIn = phi >= 2 ? k01((progress - 0.5) / 0.12) : 0;
+  const screenIn = phi >= 2 ? k01((progress - 0.45) / 0.12) : 0;
   const screenHover = useTween(active === 'monitor' ? 1 : 0, 520);
   const fx: Fx = {
     screen: Math.min(screenIn, 1 - 0.35 * Math.sin(Math.PI * screenHover) * (active === 'monitor' ? 1 : 0)),
@@ -810,7 +810,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
   const hulls = gl && hulls3d ? hulls3d : hullsSvg;
 
   // Keep the 3D scene in step with the page. Once the colour render is in, scrolling on turns the view into 3D.
-  const view3d = phi >= 2 ? smoothstep(0.53, 0.74, progress) : 0;
+  const view3d = phi >= 2 ? smoothstep(0.48, 0.64, progress) : 0;
   const hoverId = dragging ? 'car' : active ?? decor;
   const partNow = pick && pick.id === hoverId ? pick.part ?? null : null;
   useEffect(() => {

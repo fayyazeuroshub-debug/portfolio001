@@ -1,10 +1,10 @@
-import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { cases, placeholders, processSteps, services, type Basis } from '@/data/studio';
 import { careerLabel, education, languages, profile, roles, skillGroups, upworkLabel } from '@/data/profile';
 import { dailyLog, REPORT_PERIOD, reportKpis } from '@/data/report';
 import { BarChart, ChartFrame } from '../charts/Charts';
 import { ContactForm } from '../ContactForm';
+import { FillWords, PixelPortrait, Rise } from './AboutReveal';
 
 /* ---------- shared ---------- */
 
@@ -37,7 +37,7 @@ function Section({ id, tone = 'bg', children }: { id: string; tone?: 'bg' | 'pap
 
 const BASIS: Record<Basis, string> = { verified: '● Verified report', cv: '● From CV', placeholder: '◌ Placeholder' };
 
-/* ---------- 01 Overview ---------- */
+/* ---------- 02 Overview ---------- */
 
 const KPI_KEYS = ['bids', 'followups', 'leads', 'rate', 'profiles', 'eod'] as const;
 // Defined here: values exported from a client module are not readable in a server component.
@@ -57,7 +57,7 @@ export function Overview() {
     <Section id="overview">
       <Head
         id="overview"
-        n="01"
+        n="02"
         label="Overview"
         title={
           <>
@@ -113,12 +113,12 @@ export function Overview() {
   );
 }
 
-/* ---------- 02 Services ---------- */
+/* ---------- 03 Services ---------- */
 
 export function Services() {
   return (
     <Section id="services">
-      <Head id="services" n="02" label="Services" title="Six disciplines, one pipeline." intro="Everything between an Upwork job post and a client conversation, done the same careful way every day." />
+      <Head id="services" n="03" label="Services" title="Six disciplines, one pipeline." intro="Everything between an Upwork job post and a client conversation, done the same careful way every day." />
       <ol className="grid border-t border-st-ink lg:grid-cols-2 lg:gap-x-16">
         {services.map((s, i) => (
           <li key={s.title} className="grid grid-cols-[3rem_1fr] border-b border-st-line py-8 md:py-10">
@@ -139,14 +139,14 @@ export function Services() {
   );
 }
 
-/* ---------- 03 Case studies ---------- */
+/* ---------- 04 Case studies ---------- */
 
 export function CaseStudies() {
   return (
     <Section id="cases" tone="paper">
       <Head
         id="cases"
-        n="03"
+        n="04"
         label="Case studies"
         title={
           <>
@@ -204,12 +204,12 @@ export function CaseStudies() {
   );
 }
 
-/* ---------- 04 Process ---------- */
+/* ---------- 05 Process ---------- */
 
 export function Process() {
   return (
     <Section id="process">
-      <Head id="process" n="04" label="Process" title="A daily cadence." intro="The same five steps every working day, closed with an end-of-day report." />
+      <Head id="process" n="05" label="Process" title="A daily cadence." intro="The same five steps every working day, closed with an end-of-day report." />
       <ol className="grid gap-10 md:grid-cols-5 md:gap-6">
         {processSteps.map((s) => (
           <li key={s.n} className="relative border-t border-st-ink pt-6">
@@ -224,7 +224,7 @@ export function Process() {
   );
 }
 
-/* ---------- 05 About ---------- */
+/* ---------- 01 About (first after the desk) ---------- */
 
 /** Tools named in the CV that matter for business development. */
 const TOOL_NAMES = ['HubSpot', 'Zoho CRM', 'Notion', 'Trello', 'Asana', 'Google Workspace', 'Slack', 'Google Meet', 'Calendly', 'ChatGPT', 'Canva'];
@@ -235,18 +235,19 @@ export function About() {
     <Section id="about" tone="paper">
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-4">
-          <div className="relative aspect-[4/5] max-w-sm overflow-hidden bg-st-stone">
-            <Image src={profile.photo} alt={`Portrait of ${profile.name}`} fill sizes="(min-width: 1024px) 380px, 90vw" className="object-cover" />
-          </div>
+          <PixelPortrait src={profile.photo} alt={`Portrait of ${profile.name}`} />
         </div>
         <div className="lg:col-span-8">
-          <p className="font-mono text-xs uppercase tracking-[0.16em] text-st-oxide">05 — About</p>
-          <h2 id="about-title" tabIndex={-1} className="mt-4 font-name text-[clamp(2rem,4vw,3.2rem)] font-extrabold leading-none tracking-[-0.03em] outline-none">
-            {profile.name}
-          </h2>
-          <p className="mt-6 max-w-2xl font-display text-xl font-light leading-relaxed md:text-2xl">
-            Business Development Executive at EurosHub since September 2024, focused on Upwork bidding, client communication and project coordination. Before that, business development and graphic design at CEL.
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-st-oxide">
+            <Rise>01 — About</Rise>
           </p>
+          <h2 id="about-title" tabIndex={-1} className="mt-4 font-name text-[clamp(2rem,4vw,3.2rem)] font-extrabold leading-none tracking-[-0.03em] outline-none">
+            <Rise delay={90}>{profile.name}</Rise>
+          </h2>
+          <FillWords
+            className="mt-6 max-w-2xl font-display text-xl font-light leading-relaxed md:text-2xl"
+            text="Business Development Executive at EurosHub since September 2024, focused on Upwork bidding, client communication and project coordination. Before that, business development and graphic design at CEL."
+          />
           <dl className="mt-10 grid gap-px border border-st-line bg-st-line sm:grid-cols-2">
             <div className="bg-st-paper p-5">
               <dt className="font-mono text-[11px] uppercase tracking-wider text-st-mute">Experience</dt>

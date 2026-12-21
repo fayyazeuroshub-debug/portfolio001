@@ -18,11 +18,11 @@ const LAMP_KEY = 'studio:lamp';
 const PIN_QUERY = '(min-width: 1024px) and (min-height: 560px)';
 const STAGES = [
   { n: '01', label: 'Line', at: 0 },
-  { n: '02', label: 'Shade', at: 0.38 },
-  { n: '03', label: 'Render', at: 0.6 },
+  { n: '02', label: 'Shade', at: 0.36 },
+  { n: '03', label: 'Render', at: 0.5 },
 ] as const;
 // Scroll thresholds for the stages (share of the pinned scroll). Crossing one plays a timed transition.
-const stageOf = (p: number) => (p < 0.3 ? 0 : p < 0.5 ? 1 : 2);
+const stageOf = (p: number) => (p < 0.3 ? 0 : p < 0.45 ? 1 : 2);
 /** One tap moves the car about a fifth of its lane. */
 const CAR_STEP = 14;
 const smooth = (a: number, b: number, v: number) => {
@@ -165,10 +165,14 @@ export function StudioHero() {
   const [rm, setRm] = useState(false);
   useEffect(() => setRm(reduced()), []);
   const zoomOn = pinned && !rm;
-  // Sketch → mosaic → colour (to 0.5), the view turns into 3D (0.53–0.74), then the zoom into the monitor.
-  const zk = zoomOn ? smooth(0.78, 0.95, progress) : 0;
-  const leftK = zoomOn ? smooth(0.78, 0.9, progress) : 0;
-  const barK = zoomOn ? smooth(0.75, 0.82, progress) : 0;
+  // One scroll value drives the whole pin: sketch → mosaic → colour (to 0.45), the view turns into 3D
+  // (0.48–0.64), the text and bar step aside while the camera dives into the monitor (0.66–0.86), a short
+  // hold, then the desk fades out (0.9–0.98) and the empty frame is what scrolls away into About.
+  const zk = zoomOn ? smooth(0.66, 0.86, progress) : 0;
+  const leftK = zoomOn ? smooth(0.66, 0.8, progress) : 0;
+  const barK = zoomOn ? smooth(0.63, 0.7, progress) : 0;
+  // Follows the raw scroll when that is further along, so a fast scroll never carries the desk out of the pin.
+  const fadeK = zoomOn ? smooth(0.9, 0.98, Math.max(progress, scrollP)) : 0;
   const frameRef = useRef<HTMLDivElement>(null);
   const [geo, setGeo] = useState<{ cx: number; cy: number; tx: number; ty: number; s: number } | null>(null);
   useEffect(() => {
@@ -202,7 +206,11 @@ export function StudioHero() {
           const sc = 1 + (geo.s - 1) * zk;
           const x = geo.cx + (geo.tx - geo.cx) * zk - sc * geo.cx;
           const y = geo.cy + (geo.ty - geo.cy) * zk - sc * geo.cy;
-          return { transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${sc.toFixed(4)})`, transformOrigin: '0 0', zIndex: 5 };
+          return {
+            transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${sc.toFixed(4)})`,
+            transformOrigin: '0 0',
+            zIndex: 5,
+          };
         })()
       : undefined;
   // A panel would be magnified with the scene, so close it once the zoom starts.
@@ -318,8 +326,8 @@ export function StudioHero() {
             <div className="grid min-h-0 flex-1 lg:grid-cols-12">
               {/* Left column: who, what, two actions */}
               <div
-                className="flex flex-col justify-between gap-10 border-st-line px-5 pb-8 pt-10 md:px-10 lg:col-span-5 lg:border-r lg:py-10 lg:[@media(max-height:760px)]:gap-4 lg:[@media(max-height:760px)]:py-6"
-                style={leftK > 0 ? { opacity: 1 - leftK, transform: `translateX(${(-100 * leftK).toFixed(1)}px)`, visibility: leftK >= 1 ? 'hidden' : undefined } : undefined}
+                className="flex flex-col justify-between gap-10 border-st-line px-5 pb-8 pt-10 md:px-10 lg:col-span-5 lg:border-r lg:py-10 lg:[@media(max-height:760px)]:gap-4 lg:[@media(max-height:760px)]:py-6 [&>*]:[opacity:var(--hk-o,1)] [&>*]:[transform:var(--hk-t,none)] [&>*]:[visibility:var(--hk-v,visible)]"
+                style={leftK > 0 ? ({ '--hk-o': 1 - leftK, '--hk-t': `translateY(${(-28 * leftK).toFixed(1)}px)`, '--hk-v': leftK >= 1 ? 'hidden' : 'visible' } as React.CSSProperties) : undefined}
               >
                 <div>
                   <p className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em]">
@@ -380,7 +388,7 @@ export function StudioHero() {
               </div>
 
               {/* Right column: the drawing */}
-              <div ref={drawingRef} style={zoomStyle} className={`relative min-h-0 lg:col-span-7 ${pinned ? '' : 'aspect-[10/9] border-t border-st-line lg:aspect-auto lg:border-t-0'}`}>
+              <div ref={drawingRef} style={fadeK > 0 ? { ...zoomStyle, opacity: 1 - fadeK, visibility: fadeK >= 1 ? 'hidden' : undefined } : zoomStyle} className={`relative min-h-0 lg:col-span-7 ${pinned ? '' : 'aspect-[10/9] border-t border-st-line lg:aspect-auto lg:border-t-0'}`}>
                 <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(22,24,27,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(22,24,27,0.045)_1px,transparent_1px)] bg-[size:32px_32px]" />
                 <p className="absolute left-4 top-4 z-10 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute md:left-6 md:top-5">
                   Fig. 01 · Desk, isometric · {STAGES[stage].label}
@@ -449,8 +457,8 @@ export function StudioHero() {
 
             {/* Bottom bar: render stages, hint, scroll cue */}
             <div
-              className="relative z-10 flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line bg-st-paper px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] md:px-10"
-              style={barK > 0 ? { opacity: 1 - barK, visibility: barK >= 1 ? 'hidden' : undefined } : undefined}
+              className="relative z-10 flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line bg-st-paper px-5 py-3 [&>*]:[opacity:var(--hk-o,1)] [&>*]:[visibility:var(--hk-v,visible)] font-mono text-[10px] uppercase tracking-[0.14em] md:px-10"
+              style={barK > 0 ? ({ '--hk-o': 1 - barK, '--hk-v': barK >= 1 ? 'hidden' : 'visible' } as React.CSSProperties) : undefined}
             >
               <ol className="flex items-center gap-1" aria-label="Drawing stages">
                 {STAGES.map((s, i) => (
