@@ -18,11 +18,11 @@ const LAMP_KEY = 'studio:lamp';
 const PIN_QUERY = '(min-width: 1024px) and (min-height: 560px)';
 const STAGES = [
   { n: '01', label: 'Line', at: 0 },
-  { n: '02', label: 'Shade', at: 0.45 },
-  { n: '03', label: 'Render', at: 0.62 },
+  { n: '02', label: 'Shade', at: 0.38 },
+  { n: '03', label: 'Render', at: 0.6 },
 ] as const;
 // Scroll thresholds for the stages (share of the pinned scroll). Crossing one plays a timed transition.
-const stageOf = (p: number) => (p < 0.34 ? 0 : p < 0.6 ? 1 : 2);
+const stageOf = (p: number) => (p < 0.3 ? 0 : p < 0.5 ? 1 : 2);
 /** One tap moves the car about a fifth of its lane. */
 const CAR_STEP = 14;
 const smooth = (a: number, b: number, v: number) => {
@@ -55,6 +55,10 @@ export function StudioHero() {
   const [announce, setAnnounce] = useState('');
   const [os, setOs] = useState<OsView | null>(null);
   const [panel, setPanel] = useState<DeskPanelId | null>(null);
+  // The desk object whose panel or computer view is open (its cover, sheet or screen stays open meanwhile).
+  const [openedBy, setOpenedBy] = useState<string | null>(null);
+  // Physical keys, mirrored on the desk keyboard.
+  const [keyEvent, setKeyEvent] = useState<{ key: string; down: boolean; n: number } | null>(null);
   // Scroll-linked values trail the scroll position slightly (about a second to settle), like a scrubbed timeline.
   const progress = useDamped(scrollP, 0.06);
   // The car's own position (from dragging, taps and keys) plus the distance scrolling has driven it, kept on the lane.
@@ -161,9 +165,10 @@ export function StudioHero() {
   const [rm, setRm] = useState(false);
   useEffect(() => setRm(reduced()), []);
   const zoomOn = pinned && !rm;
-  const zk = zoomOn ? smooth(0.65, 0.85, progress) : 0;
-  const leftK = zoomOn ? smooth(0.65, 0.8, progress) : 0;
-  const barK = zoomOn ? smooth(0.62, 0.7, progress) : 0;
+  // Sketch → mosaic → colour (to 0.5), the view turns into 3D (0.53–0.74), then the zoom into the monitor.
+  const zk = zoomOn ? smooth(0.78, 0.95, progress) : 0;
+  const leftK = zoomOn ? smooth(0.78, 0.9, progress) : 0;
+  const barK = zoomOn ? smooth(0.75, 0.82, progress) : 0;
   const frameRef = useRef<HTMLDivElement>(null);
   const [geo, setGeo] = useState<{ cx: number; cy: number; tx: number; ty: number; s: number } | null>(null);
   useEffect(() => {
@@ -227,6 +232,7 @@ export function StudioHero() {
     }
     if (obj.target === 'books' || obj.target === 'papers' || obj.target === 'keys') {
       if (panel !== obj.target) panelOpener.current = el;
+      setOpenedBy(obj.id);
       setPanel(obj.target);
       return;
     }
@@ -247,6 +253,7 @@ export function StudioHero() {
     }
     opener.current = el;
     setPanel(null);
+    setOpenedBy(obj.id);
     setOs(obj.target);
   };
 
@@ -267,10 +274,17 @@ export function StudioHero() {
   };
 
   // Desk keys: only while focus is inside this section, never in a text field, and not with the OS open.
+  const keyLabel = (k: string) => (k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : null);
+  const onSectionKeyUp = (e: React.KeyboardEvent<HTMLElement>) => {
+    const k = keyLabel(e.key);
+    if (k) setKeyEvent((v) => ({ key: k, down: false, n: (v?.n ?? 0) + 1 }));
+  };
   const onSectionKey = (e: React.KeyboardEvent<HTMLElement>) => {
     if (os || e.altKey || e.ctrlKey || e.metaKey) return;
     const t = e.target as HTMLElement;
     if (t.closest('input,textarea,select,[contenteditable="true"],[role="tablist"]')) return;
+    const label = keyLabel(e.key);
+    if (label && !e.repeat) setKeyEvent((v) => ({ key: label, down: true, n: (v?.n ?? 0) + 1 }));
     const map: Record<string, string> = { m: 'monitor', b: 'books', p: 'papers', l: 'lamp', d: 'drawer-top' };
     const id = map[e.key.toLowerCase()];
     if (!id) return;
@@ -291,7 +305,7 @@ export function StudioHero() {
 
   return (
     <>
-      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-65px)]' : ''} ${cursorOn ? 'cursor-none [&_*]:!cursor-none' : ''}`}>
+      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} onKeyUp={onSectionKeyUp} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-65px)]' : ''} ${cursorOn ? 'cursor-none [&_*]:!cursor-none' : ''}`}>
         <DeskCursor sectionRef={sectionRef} on={cursorOn} />
         <div ref={frameRef} className={pinned ? 'sticky top-[65px] h-[calc(100svh-65px)] overflow-hidden' : ''}>
           <div className="relative mx-auto flex h-full max-w-[1440px] flex-col border-x border-st-line">
@@ -404,6 +418,9 @@ export function StudioHero() {
                     onCarMove={setCarX}
                     intro={intro}
                     keyPulse={keyPulse}
+                    keyEvent={keyEvent}
+                    openView={panel || os ? openedBy : null}
+                    zoomScale={zk > 0 && geo ? 1 + (geo.s - 1) * zk : 1}
                   />
                 </div>
                 {panel && <DeskPanel id={panel} onClose={closePanel} onRun={(id) => { setKeyPulse((n) => n + 1); runObject(id); }} onOpenReport={() => { panelOpener.current = null; setPanel(null); opener.current = document.querySelector('[data-desk="papers"]'); setOs('overview'); }} />}

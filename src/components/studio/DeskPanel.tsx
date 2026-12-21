@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { DESK_KEYS, type DeskPanelId } from '@/data/studioDesk';
 import { education, languages, skillGroups } from '@/data/profile';
 import { REPORT_PERIOD, reportKpis } from '@/data/report';
@@ -39,10 +39,30 @@ export function DeskPanel({
     }
   }, [id]);
 
+  // Slide out before unmounting, so closing feels like putting the book or papers back.
+  const closing = useRef(false);
+  const close = useCallback(() => {
+    const el = ref.current;
+    if (closing.current) return;
+    if (!el || prefersReduced() || typeof el.animate !== 'function') return onClose();
+    closing.current = true;
+    const a = el.animate(
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'translateY(10px) scale(0.985)' },
+      ],
+      { duration: 180, easing: 'cubic-bezier(.4,0,.8,.4)', fill: 'forwards' },
+    );
+    a.onfinish = () => onClose();
+  }, [onClose]);
+  useEffect(() => {
+    closing.current = false;
+  }, [id]);
+
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();
-      onClose();
+      close();
     }
   };
 
@@ -58,7 +78,7 @@ export function DeskPanel({
         <h2 id="desk-panel-title" tabIndex={-1} className="font-mono text-[11px] uppercase tracking-[0.16em] outline-none">
           <span className="text-st-oxide">●</span> {title}
         </h2>
-        <button type="button" onClick={onClose} className="border border-st-ink/20 px-2.5 py-1 text-xs transition hover:border-st-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-st-oxide">
+        <button type="button" onClick={close} className="border border-st-ink/20 px-2.5 py-1 text-xs transition hover:border-st-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-st-oxide">
           Close <kbd className="ml-1 hidden font-mono text-[10px] text-st-mute sm:inline">Esc</kbd>
         </button>
       </div>

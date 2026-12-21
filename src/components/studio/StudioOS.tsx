@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { appById, DESK_OBJECTS, OS_APPS, openedFrom, type OsApp } from '@/data/studioDesk';
 import { cases, processSteps, services, type Basis } from '@/data/studio';
 import { careerLabel, education, languages, profile, roles, skillGroups } from '@/data/profile';
@@ -9,6 +9,7 @@ import { bidLog, inviteLog, PIPELINE_SOURCE } from '@/data/pipelineLog';
 import { usePersisted } from '@/lib/store';
 import { BarChart } from '../charts/Charts';
 import { OnScreenKeyboard } from '../desk/OnScreenKeyboard';
+import { prefersReduced } from './motion';
 
 export type OsView = OsApp | 'home';
 
@@ -25,6 +26,27 @@ export function StudioOS({ view, onNavigate, onClose }: { view: OsView; onNaviga
   const [keyboard, setKeyboard] = usePersisted('studio-os-keyboard', false);
   const current = view === 'home' ? null : appById(view);
 
+  // Close with a short exit animation (the screen powering down), then hand back to the desk.
+  const closing = useRef(false);
+  const close = useCallback(
+    (thenGoTo?: string) => {
+      const el = winRef.current;
+      if (closing.current) return;
+      if (!el || prefersReduced() || typeof el.animate !== 'function') return onClose(thenGoTo);
+      closing.current = true;
+      el.previousElementSibling?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
+      const a = el.animate(
+        [
+          { opacity: 1, transform: 'none', filter: 'brightness(1)' },
+          { opacity: 0, transform: 'scale(0.965) translateY(8px)', filter: 'brightness(1.6)' },
+        ],
+        { duration: 220, easing: 'cubic-bezier(.4,0,.8,.4)', fill: 'forwards' },
+      );
+      a.onfinish = () => onClose(thenGoTo);
+    },
+    [onClose],
+  );
+
   // Lock page scroll, keep focus inside, close on Escape.
   useEffect(() => {
     const html = document.documentElement;
@@ -34,7 +56,7 @@ export function StudioOS({ view, onNavigate, onClose }: { view: OsView; onNaviga
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        close();
       } else if (e.key === 'Tab' && winRef.current) {
         const f = [...winRef.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
         if (!f.length) return;
@@ -54,15 +76,31 @@ export function StudioOS({ view, onNavigate, onClose }: { view: OsView; onNaviga
       window.removeEventListener('keydown', onKey);
       html.style.overflow = prev;
     };
-  }, [onClose]);
+  }, [close]);
 
+  // Each view change slides the new app in; the first view rides on the window's own entrance.
+  const firstView = useRef(true);
   useEffect(() => {
-    bodyRef.current?.scrollTo({ top: 0 });
+    const el = bodyRef.current;
+    el?.scrollTo({ top: 0 });
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
+    if (el && !prefersReduced() && typeof el.animate === 'function') {
+      el.animate(
+        [
+          { opacity: 0, transform: 'translateY(12px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' },
+      );
+    }
   }, [view]);
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-2 sm:p-5">
-      <div className="absolute inset-0 bg-st-ink/55 backdrop-blur-[3px]" onClick={() => onClose()} aria-hidden />
+      <div className="absolute inset-0 bg-st-ink/55 backdrop-blur-[3px]" onClick={() => close()} aria-hidden />
       <div
         ref={winRef}
         tabIndex={-1}
@@ -86,7 +124,7 @@ export function StudioOS({ view, onNavigate, onClose }: { view: OsView; onNaviga
             <span>◌ Placeholder</span>
           </span>
           <Clock />
-          <button type="button" onClick={() => onClose()} className="ml-auto flex-none border border-white/20 px-3 py-1.5 text-xs text-st-paper/85 transition hover:bg-white/10 hover:text-st-paper lg:ml-0">
+          <button type="button" onClick={() => close()} className="ml-auto flex-none border border-white/20 px-3 py-1.5 text-xs text-st-paper/85 transition hover:bg-white/10 hover:text-st-paper lg:ml-0">
             Close <kbd className="ml-1 hidden font-mono text-[10px] text-st-paper/45 sm:inline">Esc</kbd>
           </button>
         </header>
@@ -104,7 +142,7 @@ export function StudioOS({ view, onNavigate, onClose }: { view: OsView; onNaviga
                 </p>
               </div>
               <div className="px-5 py-8 md:px-10 md:py-10">
-                <AppView app={current.id} go={onNavigate} close={onClose} />
+                <AppView app={current.id} go={onNavigate} close={close} />
               </div>
             </div>
           ) : (

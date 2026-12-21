@@ -5,6 +5,15 @@ import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, DESK_PEEK, deskObject, type 
 import { easeOut, prefersReduced, useTween } from './motion';
 import { CAR_FILLS, CAR_LINES, CAR_SILHOUETTE } from '@/data/carModel';
 import { drawPixelated, drawTiles, makeGrid, snapshotRender, type MosaicGrid } from './mosaic';
+import type { Desk3D } from './desk3d';
+import { partText, webglOk } from './deskParts';
+
+/** The car's free area across the desk (its centre line, desk y). */
+const CAR_Y_MIN = 63;
+const CAR_Y_MAX = 73;
+const CAR_Y_REST = 68;
+/** Desk keyboard letters that run a desk object (same as the desk keys). */
+const KEY_RUNS: Record<string, string> = { M: 'monitor', B: 'books', P: 'papers', L: 'lamp', D: 'drawer-top' };
 
 /**
  * The Dealflow desk as an isometric technical drawing, built from simple boxes in a 3D grid
@@ -85,7 +94,7 @@ const ns = { vectorEffect: 'non-scaling-stroke' } as const;
 const inkFor = (L: Layer) => (L === 'render' ? 'rgba(22,24,27,0.8)' : INK);
 
 /** Per-object motion values (0–1) that the drawing reads. */
-type Fx = { screen: number; map: number; keys: number; carTilt: number };
+type Fx = { screen: number; map: number; keys: number; carTilt: number; power?: number };
 const FX_REST: Fx = { screen: 1, map: 0, keys: 0, carTilt: 0 };
 const k01 = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -293,31 +302,7 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
     id: 'monitor',
     box: [38, 102, 16, 20, 90, 128],
     color: '#24272b',
-    draw: (L) => (
-      <g transform={frontM(38, 20, 128)}>
-        <rect data-screen="" x={2} y={2} width={60} height={34} fill={L === 'render' ? '#f7f5f0' : PAPER} stroke={inkFor(L)} strokeWidth={1} {...ns} />
-        <text x={5} y={8} fontSize={3.6} fill={inkFor(L)} style={{ fontFamily: 'var(--font-display)' }}>
-          Dealflow OS
-        </text>
-        <text x={5} y={12.4} fontSize={2.2} fill={L === 'line' ? INK : OXIDE} style={{ fontFamily: 'var(--font-mono)' }}>
-          ▸ SELECT TO OPEN
-        </text>
-        {[7, 5, 8, 1, 7, 4, 8, 4, 7, 8].map((b, i) => (
-          // Bars = daily bids in the report; they rise one after another.
-          <rect key={i} x={6 + i * 5} y={32 - b * 2 * easeOut(fx.screen * 1.7 - i * 0.07)} width={2.4} height={Math.max(0.01, b * 2 * easeOut(fx.screen * 1.7 - i * 0.07))} fill={L === 'line' ? PAPER : '#2a2d31'} stroke={L === 'line' ? INK : 'none'} strokeWidth={0.8} {...ns} />
-        ))}
-        <polyline
-          points={[13, 21, 18, 20, 23, 6, 24, 18, 10, 10].map((v, i) => `${7.2 + i * 5},${32 - v * 0.9}`).join(' ')}
-          fill="none"
-          stroke={L === 'line' ? INK : '#c0714f'}
-          strokeWidth={1.4}
-          pathLength={1}
-          strokeDasharray="1 1"
-          strokeDashoffset={1 - k01((fx.screen - 0.3) / 0.7)}
-          {...ns}
-        />
-      </g>
-    ),
+    draw: (L) => screenArt(L, fx.screen, fx.power ?? 1),
   });
   add({
     key: 'card',
@@ -462,6 +447,42 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
   return out;
 }
 
+/** The monitor's screen (drawn as SVG over the 3D scene too, so it stays sharp when the view zooms in). */
+function screenArt(L: Layer, screen: number, power: number, marker = true) {
+  return (
+        <g transform={frontM(38, 20, 128)} data-screen-art="">
+          <rect data-screen={marker ? '' : undefined} x={2} y={2} width={60} height={34} fill={L === 'render' ? '#f7f5f0' : PAPER} stroke={inkFor(L)} strokeWidth={1} {...ns} />
+          <text x={5} y={8} fontSize={3.6} fill={inkFor(L)} style={{ fontFamily: 'var(--font-display)' }}>
+            Dealflow OS
+          </text>
+          <text x={5} y={12.4} fontSize={2.2} fill={L === 'line' ? INK : OXIDE} style={{ fontFamily: 'var(--font-mono)' }}>
+            ▸ SELECT TO OPEN
+          </text>
+          {[7, 5, 8, 1, 7, 4, 8, 4, 7, 8].map((b, i) => (
+            // Bars = daily bids in the report; they rise one after another.
+            <rect key={i} x={6 + i * 5} y={32 - b * 2 * easeOut(screen * 1.7 - i * 0.07)} width={2.4} height={Math.max(0.01, b * 2 * easeOut(screen * 1.7 - i * 0.07))} fill={L === 'line' ? PAPER : '#2a2d31'} stroke={L === 'line' ? INK : 'none'} strokeWidth={0.8} {...ns} />
+          ))}
+          <polyline
+            points={[13, 21, 18, 20, 23, 6, 24, 18, 10, 10].map((v, i) => `${7.2 + i * 5},${32 - v * 0.9}`).join(' ')}
+            fill="none"
+            stroke={L === 'line' ? INK : '#c0714f'}
+            strokeWidth={1.4}
+            pathLength={1}
+            strokeDasharray="1 1"
+            strokeDashoffset={1 - k01((screen - 0.3) / 0.7)}
+            {...ns}
+          />
+        {power < 1 && (
+            // Power-on: the dark screen, a bright line that opens to the full picture, then the content.
+            <g pointerEvents="none">
+              <rect x={2} y={2} width={60} height={34} fill="#111214" opacity={power < 0.5 ? 1 : 0} />
+              <rect x={2} y={19 - 17 * k01((power - 0.12) / 0.38)} width={60} height={Math.max(0.4, 34 * k01((power - 0.12) / 0.38))} fill="#f7f5f0" opacity={power < 0.12 ? power / 0.12 : power < 0.5 ? 1 : 1 - (power - 0.5) / 0.5} />
+            </g>
+          )}
+        </g>
+    );
+}
+
 function hullOf(points: Pt[]): Pt[] {
   const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (p.length < 3) return p;
@@ -550,20 +571,103 @@ export type IsoDeskProps = {
   intro: number;
   /** Changes each time a desk key is pressed, so the keyboard dips. */
   keyPulse: number;
+  /** A physical key went down or up (pressed on the 3D keyboard too). */
+  keyEvent?: { key: string; down: boolean; n: number } | null;
+  /** Desk object whose content is open (its cover, sheet or screen stays open meanwhile). */
+  openView?: string | null;
+  /** How much the page is magnifying the drawing (the zoom into the monitor), for a sharper canvas. */
+  zoomScale?: number;
 };
 
 /** One-word verb the desk's custom cursor shows over each kind of object. */
 const CURSOR_VERB: Record<string, string> = { car: 'Drag', lamp: 'Switch', keys: 'Press', books: 'Read', papers: 'Read', notes: 'Write' };
 
-export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate, carX, carGoal, onCarMove, intro, keyPulse }: IsoDeskProps) {
+export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, drawer, active, onActive, onActivate: onActivateProp, carX, carGoal, onCarMove, intro, keyPulse, keyEvent = null, openView = null, zoomScale = 1 }: IsoDeskProps) {
   const uid = useId().replace(/:/g, '');
   const hatch = `hatch-${uid}`;
   const svgRef = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ x0: number; car0: number; moved: boolean; id: number; v: number; t: number; last: number } | null>(null);
+  const drag = useRef<{ x0: number; y0: number; car0: number; carY0: number; moved: boolean; id: number; v: number; t: number; last: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   // Read after mount so the server and first client render agree.
   const [rm, setRm] = useState(false);
   useEffect(() => setRm(prefersReduced()), []);
+
+  // The 3D scene (Three.js) when WebGL is available; otherwise the SVG drawing below is the desk.
+  const hostRef = useRef<HTMLDivElement>(null);
+  const glRef = useRef<Desk3D | null>(null);
+  const [gl, setGl] = useState<Desk3D | null>(null);
+  const [hulls3d, setHulls3d] = useState<Map<string, Pt[]> | null>(null);
+  const hullKey = useRef('');
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !webglOk()) return;
+    let d: Desk3D | null = null;
+    let dead = false;
+    // Three.js loads on its own, after the page.
+    import('./desk3d').then(({ createDesk3D }) => {
+    if (dead) return;
+    try {
+      d = createDesk3D(host, {
+        reduced: prefersReduced(),
+        onHulls: () => {
+          const h = glRef.current?.hulls();
+          if (!h) return;
+          let k = '';
+          h.forEach((v, id) => (k += id + v.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ')));
+          if (k !== hullKey.current) {
+            hullKey.current = k;
+            setHulls3d(new Map(h));
+          }
+        },
+      });
+    } catch {
+      d = null;
+    }
+    glRef.current = d;
+    setGl(d);
+    }).catch(() => {});
+    return () => {
+      dead = true;
+      d?.dispose();
+      glRef.current = null;
+    };
+  }, []);
+  // Part of an object under the pointer (a key, a book, a date, a pipeline stage), and hover-only decor.
+  const [pick, setPick] = useState<{ id: string; part?: string } | null>(null);
+  const decor = pick && (pick.id === 'plant' || pick.id === 'mug') ? pick.id : null;
+  const onPick = (e: PointerEvent<HTMLDivElement>) => {
+    if (!gl || e.pointerType === 'touch') return;
+    const p = gl.pick(e.clientX, e.clientY);
+    setPick((q) => (q?.id === p?.id && q?.part === p?.part ? q : p));
+  };
+  const heldKey = useRef<string | null>(null);
+  // The car's place across the desk (its position along the desk comes from the page: scroll, drag, keys).
+  const [carY, setCarY] = useState(CAR_Y_REST);
+  const clampY = (v: number) => Math.min(CAR_Y_MAX, Math.max(CAR_Y_MIN, v));
+  // Screen power-on when the monitor is selected; the computer opens once the picture is up.
+  const [power, setPower] = useState(1);
+  const powerRaf = useRef(0);
+  const onActivate = (o: DeskObject, el: Element | null) => {
+    if (o.id === 'monitor' && !rm) {
+      cancelAnimationFrame(powerRaf.current);
+      const t0 = performance.now();
+      const run = (t: number) => {
+        const k = Math.min(1, (t - t0) / 520);
+        setPower(k);
+        if (k < 1) powerRaf.current = requestAnimationFrame(run);
+      };
+      powerRaf.current = requestAnimationFrame(run);
+      setTimeout(() => onActivateProp(o, el), 420);
+      return;
+    }
+    onActivateProp(o, el);
+  };
+  useEffect(() => () => cancelAnimationFrame(powerRaf.current), []);
+  // Physical keys press the matching key on the desk keyboard.
+  useEffect(() => {
+    if (keyEvent) gl?.key(keyEvent.key, keyEvent.down);
+  }, [keyEvent, gl]);
+
   // Object responses: the screen's chart builds as the render arrives and replays softly on hover;
   // the lead map's points swell on hover; the keyboard dips on hover and on each desk key.
   const flash = useFlash(keyPulse);
@@ -571,7 +675,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
   // It runs on time (not scroll) once the scroll crosses a stage threshold, and runs back the same way.
   const [phi, setPhi] = useState(0);
   const phiRef = useRef(0);
-  const imgRef = useRef<HTMLImageElement | null>(null);
+  const imgRef = useRef<CanvasImageSource | null>(null);
   const gridRef = useRef<MosaicGrid | null>(null);
   const [snapV, setSnapV] = useState(0);
   const snapping = useRef(false);
@@ -579,7 +683,12 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
     const svg = svgRef.current;
     if (!svg || snapping.current) return;
     snapping.current = true;
-    const img = await snapshotRender(svg);
+    let img: CanvasImageSource | null = null;
+    const d = glRef.current;
+    if (d) {
+      // The 3D render, with the SVG screen drawn on top.
+      img = d.snapshot();
+    } else img = await snapshotRender(svg);
     snapping.current = false;
     if (img) {
       imgRef.current = img;
@@ -632,15 +741,16 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
     if (phi === 0 || phi === 2) imgRef.current = null;
   }, [phi === 0 || phi === 2]); // eslint-disable-line react-hooks/exhaustive-deps
   const mosaicOn = phi > 0 && phi < 2;
-  const screenIn = phi >= 2 ? k01((progress - 0.6) / 0.15) : 0;
+  const screenIn = phi >= 2 ? k01((progress - 0.5) / 0.12) : 0;
   const screenHover = useTween(active === 'monitor' ? 1 : 0, 520);
   const fx: Fx = {
     screen: Math.min(screenIn, 1 - 0.35 * Math.sin(Math.PI * screenHover) * (active === 'monitor' ? 1 : 0)),
     map: useTween(active === 'map' ? 1 : 0, 480),
     keys: useTween(active === 'keyboard' || flash ? 1 : 0, 140),
     carTilt: 0,
+    power,
   };
-  const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom }, lamp, carX, fx), [openTop, openBottom, lamp, carX, fx.screen, fx.map, fx.keys, fx.carTilt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom }, lamp, carX, fx), [openTop, openBottom, lamp, carX, fx.screen, fx.map, fx.keys, fx.carTilt, power]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pointer depth: the drawing leans a few pixels with the pointer (fine pointers only, not with reduced motion).
   const artRef = useRef<SVGGElement>(null);
@@ -653,6 +763,8 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
       x += (tx - x) * 0.08;
       y += (ty - y) * 0.08;
       artRef.current?.setAttribute('transform', `translate(${(x * 7).toFixed(2)} ${(y * 5).toFixed(2)})`);
+      const sc = glRef.current?.scale();
+      if (sc && hostRef.current) hostRef.current.style.transform = `translate(${(x * 7 * sc).toFixed(2)}px, ${(y * 5 * sc).toFixed(2)}px)`;
       callRef.current?.setAttribute('transform', `translate(${(x * 12).toFixed(2)} ${(y * 8).toFixed(2)})`);
       callRef2.current?.setAttribute('transform', `translate(${(x * 12).toFixed(2)} ${(y * 8).toFixed(2)})`);
       raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.001 ? requestAnimationFrame(tick) : 0;
@@ -671,7 +783,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
     };
   }, []);
 
-  const { viewBox, hulls } = useMemo(() => {
+  const { viewBox, hulls: hullsSvg } = useMemo(() => {
     const all: Pt[] = [];
     const byId = new Map<string, Pt[]>();
     prims.forEach((p) => {
@@ -695,6 +807,23 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
     byId.forEach((v, k) => hulls.set(k, hullOf(v)));
     return { viewBox: [minX, minY, maxX - minX, maxY - minY] as const, hulls };
   }, [prims]);
+  const hulls = gl && hulls3d ? hulls3d : hullsSvg;
+
+  // Keep the 3D scene in step with the page. Once the colour render is in, scrolling on turns the view into 3D.
+  const view3d = phi >= 2 ? smoothstep(0.53, 0.74, progress) : 0;
+  const hoverId = dragging ? 'car' : active ?? decor;
+  const partNow = pick && pick.id === hoverId ? pick.part ?? null : null;
+  useEffect(() => {
+    gl?.setView(viewBox);
+  }, [gl, viewBox]);
+  useEffect(() => {
+    gl?.set({ openTop, openBottom, lamp, carX, carY, hover: hoverId, part: partNow, open: openView, intro, dragging, view3d });
+    gl?.setScreen(fx.screen, power);
+    gl?.setBoost(zoomScale);
+  });
+  useEffect(() => {
+    gl?.setMode(phi >= 2 ? 'render' : 'line');
+  }, [gl, phi >= 2]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [vx, vy, vw, vh] = viewBox;
   const camRef = useRef<SVGGElement>(null);
@@ -755,18 +884,21 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
   const area = (h: Pt[]) => Math.abs(h.reduce((a, q, i) => { const n = h[(i + 1) % h.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
   const objs = DESK_OBJECTS.filter((o) => hulls.has(o.id)).sort((a, b) => area(hulls.get(b.id)!) - area(hulls.get(a.id)!));
 
-  /** Pointer position along the desk's x axis, in desk units (screen → SVG → isometric x). */
-  const deskX = (e: PointerEvent<SVGPathElement>) => {
+  /** Pointer position on the desk top, in desk units (screen → drawing → the plane z = 76). */
+  const deskXY = (e: PointerEvent<SVGPathElement>) => {
+    const hit = gl?.deskPoint(e.clientX, e.clientY);
+    if (hit) return hit;
     const svg = svgRef.current;
     const m = (camRef.current ?? svg)?.getScreenCTM();
-    if (!svg || !m) return 0;
+    if (!svg || !m) return { x: 0, y: 0 };
     const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
-    return (pt.x * COS + pt.y * SIN) / K;
+    const a = pt.x / (COS * K), b = (pt.y / K + 76) / SIN;
+    return { x: (a + b) / 2, y: (b - a) / 2 };
   };
   const clampCar = (v: number) => Math.min(CAR_MAX, Math.max(CAR_MIN, v));
   const carDown = (e: PointerEvent<SVGPathElement>) => {
-    const x = deskX(e);
-    drag.current = { x0: x, car0: carGoal, moved: false, id: e.pointerId, v: 0, t: e.timeStamp, last: x };
+    const { x, y } = deskXY(e);
+    drag.current = { x0: x, y0: y, car0: carGoal, carY0: carY, moved: false, id: e.pointerId, v: 0, t: e.timeStamp, last: x };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
@@ -774,18 +906,21 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
   const carMove = (e: PointerEvent<SVGPathElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
-    const x = deskX(e);
-    const dx = x - d.x0;
-    // Velocity in desk units per ms, smoothed, for a short glide on release.
+    const { x, y } = deskXY(e);
+    const dx = x - d.x0, dy = y - d.y0;
     const dt = Math.max(1, e.timeStamp - d.t);
     d.v = d.v * 0.6 + ((x - d.last) / dt) * 0.4;
     d.t = e.timeStamp;
     d.last = x;
-    if (!d.moved && Math.abs(dx) > 1.5) {
+    if (!d.moved && Math.hypot(dx, dy) > 1.5) {
       d.moved = true;
       setDragging(true);
     }
-    if (d.moved) onCarMove(clampCar(d.car0 + dx));
+    if (d.moved) {
+      onCarMove(clampCar(d.car0 + dx));
+      // Across the desk only with the 3D car (it turns to face where it goes).
+      if (gl) setCarY(clampY(d.carY0 + dy));
+    }
   };
   const carUp = (e: PointerEvent<SVGPathElement>) => {
     const d = drag.current;
@@ -794,6 +929,10 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
     if (!d) return;
     if (!d.moved) onActivate(deskObject('car')!, e.currentTarget);
   };
+  const carCancel = () => {
+    drag.current = null;
+    setDragging(false);
+  };
   const label = (o: DeskObject) => {
     const st = o.target === 'lamp' ? (lampOn ? ', currently on' : ', currently off') : o.target === drawer ? ', currently open' : o.target.startsWith('drawer') ? ', currently closed' : '';
     return `${o.name}: ${o.action}${st}`;
@@ -801,6 +940,12 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
   const onKey = (o: DeskObject) => (e: KeyboardEvent<SVGPathElement>) => {
     if (o.target === 'car') {
       const step = e.shiftKey ? 18 : 4;
+      if (gl && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        // Up drives away from the viewer (to the back of the desk), down towards the front edge.
+        e.preventDefault();
+        setCarY((v) => clampY(v + (e.key === 'ArrowUp' ? -1 : 1) * (e.shiftKey ? 5 : 2)));
+        return;
+      }
       const to: Record<string, number> = {
         ArrowRight: carGoal + step,
         ArrowUp: carGoal + step,
@@ -867,7 +1012,18 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
         />
       )}
       {/* The car's lane: a bounded track with end stops, shown while the car is hovered, focused or dragged. */}
-      {(active === 'car' || dragging) && (() => {
+      {(active === 'car' || dragging) && gl && (() => {
+        // The 3D car's free area on the desk top, with its current spot.
+        const ring = [gl.toView(CAR_MIN, CAR_Y_MIN - 3, 76.2), gl.toView(CAR_MAX + 14, CAR_Y_MIN - 3, 76.2), gl.toView(CAR_MAX + 14, CAR_Y_MAX + 3, 76.2), gl.toView(CAR_MIN, CAR_Y_MAX + 3, 76.2)];
+        const pos = gl.toView(carX + 7, carY, 76.2);
+        return (
+          <g key="car-area" ref={fadeIn} aria-hidden pointerEvents="none">
+            <polygon points={pts(ring)} fill={dragging ? 'rgba(154,58,32,0.06)' : 'none'} stroke={OXIDE} strokeWidth={dragging ? 1.6 : 1.2} strokeDasharray={dragging ? undefined : '5 4'} opacity={0.85} />
+            <circle cx={pos[0]} cy={pos[1]} r={dragging ? 4 : 3} fill={OXIDE} />
+          </g>
+        );
+      })()}
+      {(active === 'car' || dragging) && !gl && (() => {
         const a = P(CAR_MIN, 74.5, 77.6), b = P(CAR_MAX + 14, 74.5, 77.6);
         const pos = P(carX + 7, 74.5, 77.6);
         return (
@@ -890,7 +1046,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
             ? lampOn ? 'Lamp · on, select to switch off' : 'Lamp · off, select to switch on'
             : peekId === 'car' && dragging
               ? `Toy car · ${Math.round(((carGoal - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk`
-              : DESK_PEEK[peekId];
+              : (partNow && partText(peekId, partNow)) || DESK_PEEK[peekId];
         const w = text.length * 6.3 + 20;
         const x = Math.min(viewBox[0] + viewBox[2] - w - 6, Math.max(viewBox[0] + 6, cx - w / 2));
         const y = Math.max(viewBox[1] + 4, top - 30);
@@ -908,8 +1064,15 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
   );
 
   return (
-    <div className="relative h-full w-full">
-    <svg ref={svgRef} viewBox={viewBox.join(' ')} className={`h-full w-full select-none ${dragging ? 'cursor-grabbing' : ''}`} preserveAspectRatio="xMidYMid meet" role="group" aria-labelledby={`${uid}-t`}>
+    <div className="relative h-full w-full" onPointerMove={onPick} onPointerLeave={() => setPick(null)}>
+    {/* The 3D desk (when WebGL is available) under the SVG labels and buttons. */}
+    <div
+      ref={hostRef}
+      aria-hidden
+      className="pointer-events-none absolute inset-0"
+      style={{ opacity: phi >= 2 ? 1 : lineO, visibility: gl && (phi >= 2 || lineO > 0.01) ? 'visible' : 'hidden' }}
+    />
+    <svg ref={svgRef} viewBox={viewBox.join(' ')} className={`relative h-full w-full select-none ${dragging ? 'cursor-grabbing' : ''}`} preserveAspectRatio="xMidYMid meet" role="group" aria-labelledby={`${uid}-t`}>
       <title id={`${uid}-t`}>A business development desk, drawn in isometric. Every object is a button; the toy car can be dragged.</title>
       <defs>
         <pattern id={hatch} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -928,17 +1091,30 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
       <g ref={camRef}>
       <g ref={artRef}>
       <g aria-hidden data-art="">
-        <g data-layer="line" opacity={lineO}>
-          <LayerArt prims={prims} L="line" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
-        </g>
-        {/* The colour layer stays mounted (hidden) so the mosaic can be made from it at any time. */}
-        <g data-layer="render" opacity={renderO} visibility={renderO ? undefined : 'hidden'}>
-          <LayerArt prims={prims} L="render" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
-        </g>
-        <g data-layer="edges" opacity={renderO * 0.42} visibility={renderO ? undefined : 'hidden'}>
-          {/* Ink edges over the colour, so the render keeps its drawn character. */}
-          <LayerArt prims={prims.filter((p) => p.box)} L="line" hatch={hatch} intro={intro} lift={active} />
-        </g>
+        {gl ? (
+          <>
+            {/* With the 3D scene, only the monitor's screen is drawn here (sharp during the zoom). */}
+            <g opacity={phi >= 2 ? 0 : lineO * k01(intro * 3 - 1.2)}>
+              {screenArt('line', fx.screen, power, false)}
+            </g>
+            {/* The screen's outline through the 3D camera: the page measures it for the zoom into the monitor. */}
+            <polygon data-screen="" points={pts([gl.toView(40, 20.1, 126), gl.toView(100, 20.1, 126), gl.toView(100, 20.1, 92), gl.toView(40, 20.1, 92)])} fill="none" stroke="none" />
+          </>
+        ) : (
+          <>
+            <g data-layer="line" opacity={lineO}>
+              <LayerArt prims={prims} L="line" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
+            </g>
+            {/* The colour layer stays mounted (hidden) so the mosaic can be made from it at any time. */}
+            <g data-layer="render" opacity={renderO} visibility={renderO ? undefined : 'hidden'}>
+              <LayerArt prims={prims} L="render" hatch={hatch} intro={intro} lift={dragging ? 'car' : active} />
+            </g>
+            <g data-layer="edges" opacity={renderO * 0.42} visibility={renderO ? undefined : 'hidden'}>
+              {/* Ink edges over the colour, so the render keeps its drawn character. */}
+              <LayerArt prims={prims.filter((p) => p.box)} L="line" hatch={hatch} intro={intro} lift={active} />
+            </g>
+          </>
+        )}
       </g>
 
       {/* Callouts (large screens). */}
@@ -961,20 +1137,47 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
             role={o.target === 'car' ? 'slider' : 'button'}
             tabIndex={0}
             data-desk={o.id}
-            data-cursor={CURSOR_VERB[o.target] ?? 'Open'}
+            data-cursor={o.target === 'car' && dragging ? 'Moving' : o.id === 'keyboard' && partNow && active === 'keyboard' ? (partNow === 'Space' ? 'Space' : partNow) : CURSOR_VERB[o.target] ?? 'Open'}
             aria-label={label(o)}
             aria-valuemin={o.target === 'car' ? CAR_MIN : undefined}
             aria-valuemax={o.target === 'car' ? CAR_MAX : undefined}
             aria-valuenow={o.target === 'car' ? Math.round(carGoal) : undefined}
-            aria-valuetext={o.target === 'car' ? `${Math.round(((carGoal - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk` : undefined}
+            aria-valuetext={o.target === 'car' ? `${Math.round(((carGoal - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk${gl ? `, ${Math.round(((carY - CAR_Y_MIN) / (CAR_Y_MAX - CAR_Y_MIN)) * 100)}% towards the front` : ''}` : undefined}
             aria-pressed={o.target === 'lamp' ? lampOn : o.target.startsWith('drawer') ? drawer === o.target : undefined}
             fill="transparent"
             className={`outline-none ${o.target === 'car' ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer'}`}
-            onClick={o.target === 'car' ? undefined : (e) => onActivate(o, e.currentTarget)}
-            onPointerDown={o.target === 'car' ? carDown : undefined}
+            onClick={o.target === 'car' ? undefined : (e) => {
+              // A key on the keyboard: the desk-key letters run their object; the keyboard itself opens the key list.
+              if (o.id === 'keyboard' && gl && e.detail > 0) {
+                const k = pick?.id === 'keyboard' ? pick.part : undefined;
+                if (k) {
+                  const run = KEY_RUNS[k];
+                  if (run) onActivate(deskObject(run)!, document.querySelector(`[data-desk="${run}"]`));
+                  return;
+                }
+              }
+              onActivate(o, e.currentTarget);
+            }}
+            onPointerDown={o.target === 'car' ? carDown : o.id === 'keyboard' ? () => {
+              const k = gl && pick?.id === 'keyboard' ? pick.part : undefined;
+              if (k) {
+                heldKey.current = k;
+                gl?.key(k, true);
+              }
+            } : undefined}
             onPointerMove={o.target === 'car' ? carMove : undefined}
-            onPointerUp={o.target === 'car' ? carUp : undefined}
-            onPointerCancel={o.target === 'car' ? () => { drag.current = null; setDragging(false); } : undefined}
+            onPointerUp={o.target === 'car' ? carUp : o.id === 'keyboard' ? () => {
+              if (heldKey.current) gl?.key(heldKey.current, false);
+              heldKey.current = null;
+            } : undefined}
+            onPointerLeave={o.id === 'keyboard' ? () => {
+              if (heldKey.current) gl?.key(heldKey.current, false);
+              heldKey.current = null;
+            } : undefined}
+            onPointerCancel={o.target === 'car' ? carCancel : o.id === 'keyboard' ? () => {
+              if (heldKey.current) gl?.key(heldKey.current, false);
+              heldKey.current = null;
+            } : undefined}
             onKeyDown={onKey(o)}
             onMouseEnter={() => onActive(o.id)}
             onMouseLeave={() => onActive(null)}
@@ -1025,6 +1228,11 @@ function useFlash(pulse: number, ms = 170) {
     return () => clearTimeout(t);
   }, [pulse, ms]);
   return on;
+}
+
+function smoothstep(a: number, b: number, v: number) {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }
 
 function clamp01(v: number) {

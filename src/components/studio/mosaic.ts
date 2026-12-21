@@ -46,7 +46,7 @@ export async function snapshotRender(svg: SVGSVGElement): Promise<HTMLImageEleme
 export type MosaicGrid = { cols: number; rows: number; block: number; px: Uint8ClampedArray; order: number[] };
 
 /** Average the snapshot into blocks of `block` CSS pixels; `order` is a fixed shuffle of the visible blocks. */
-export function makeGrid(img: HTMLImageElement, w: number, h: number, block: number): MosaicGrid | null {
+export function makeGrid(img: CanvasImageSource, w: number, h: number, block: number): MosaicGrid | null {
   const cols = Math.ceil(w / block), rows = Math.ceil(h / block);
   const c = document.createElement('canvas');
   c.width = cols;
@@ -89,7 +89,7 @@ export function drawTiles(ctx: CanvasRenderingContext2D, g: MosaicGrid, f: numbe
 }
 
 /** Mosaic → render: draw the snapshot pixelated at `block` CSS pixels (1 = sharp). */
-export function drawPixelated(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number, block: number, dpr: number) {
+export function drawPixelated(ctx: CanvasRenderingContext2D, img: CanvasImageSource, w: number, h: number, block: number, dpr: number) {
   const cvs = ctx.canvas;
   ctx.clearRect(0, 0, cvs.width, cvs.height);
   if (block <= 1.05) {

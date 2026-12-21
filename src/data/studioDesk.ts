@@ -106,4 +106,4 @@ export const CAR_MAX = 78;
 /** Where the car rests before any scrolling: the start of its lane. Scrolling drives it forward from here. */
 export const CAR_START = CAR_MIN;
 /** Share of the scroll scene over which the car drives the whole lane. */
-export const CAR_DRIVE_END = 0.6;
+export const CAR_DRIVE_END = 0.5;
