@@ -55,8 +55,8 @@ export function Process() {
   }
 
   return (
-    <section id="process" ref={ref} aria-labelledby="process-title" className="relative h-[calc(300svh-65px)]">
-      <div className={`${FRAME} sticky top-[65px] flex h-[calc(100svh-65px)] flex-col overflow-hidden border-t border-st-line`}>
+    <section id="process" ref={ref} aria-labelledby="process-title" className="relative h-[calc(300svh-56px)]">
+      <div className={`${FRAME} sticky top-[56px] flex h-[calc(100svh-56px)] flex-col overflow-hidden border-t border-st-line`}>
         <Marks />
         <div className={`${PAD} pt-10 [@media(max-height:760px)]:pt-6`}>
           <Head id="process" n="04" label="Process" title="A daily cadence, in five steps." intro={INTRO} />

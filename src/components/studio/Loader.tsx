@@ -42,7 +42,7 @@ export function Loader() {
 
   if (gone) return null;
   return (
-    <div ref={ref} aria-hidden className="mf-loader fixed inset-0 z-[400] flex flex-col justify-between bg-st-bg px-5 py-5 md:px-10">
+    <div ref={ref} aria-hidden className="mf-loader drafting-grid fixed inset-0 z-[400] flex flex-col justify-between bg-st-bg px-[calc(var(--gutter)+16px)] py-6 lg:px-[calc(var(--gutter)+32px)]">
       <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-st-mute">MF · Business development · Upwork operations</p>
       <div>
         <div className="flex items-end justify-between gap-6">

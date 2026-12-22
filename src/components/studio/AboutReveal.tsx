@@ -35,7 +35,7 @@ function useEnter<T extends Element>(threshold = 0.25) {
 }
 
 /** The portrait resolves from coarse pixels to the photo as it enters, then the canvas steps aside. */
-export function PixelPortrait({ src, alt, wide = false }: { src: string; alt: string; wide?: boolean }) {
+export function PixelPortrait({ src, alt, wide = false, pos = [0.5, 0.5], className = '', children }: { src: string; alt: string; wide?: boolean; /** crop focus, 0–1 on each axis (like object-position) */ pos?: [number, number]; className?: string; children?: React.ReactNode }) {
   const [ref, state] = useEnter<HTMLDivElement>(0.3);
   const cv = useRef<HTMLCanvasElement>(null);
   const [done, setDone] = useState(false);
@@ -59,7 +59,7 @@ export function PixelPortrait({ src, alt, wide = false }: { src: string; alt: st
       // object-cover crop, sampled down to one pixel per block and drawn back up without smoothing.
       const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
       const sw = w / s, sh = h / s;
-      const sx = (img.naturalWidth - sw) / 2, sy = (img.naturalHeight - sh) / 2;
+      const sx = (img.naturalWidth - sw) * pos[0], sy = (img.naturalHeight - sh) * pos[1];
       const cols = Math.max(1, Math.round(w / block)), rows = Math.max(1, Math.round(h / block));
       const tmp = document.createElement('canvas');
       tmp.width = cols;
@@ -77,7 +77,8 @@ export function PixelPortrait({ src, alt, wide = false }: { src: string; alt: st
       const steps = [56, 36, 24, 14, 8, 4];
       const t0 = performance.now();
       const tick = (now: number) => {
-        const k = (now - t0) / 900;
+        // The first frame's timestamp can precede t0; clamp so the step index never goes negative.
+        const k = Math.max(0, (now - t0) / 900);
         if (k >= 1) {
           canvas.style.opacity = '0';
           setTimeout(() => !cancelled && setDone(true), 260);
@@ -94,12 +95,14 @@ export function PixelPortrait({ src, alt, wide = false }: { src: string; alt: st
       cancelled = true;
       cancelAnimationFrame(raf);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, src, ref]);
 
   return (
-    <div ref={ref} className={`relative aspect-[4/5] overflow-hidden bg-st-stone ${wide ? 'w-full' : 'max-w-sm'}`}>
-      <Image src={src} alt={alt} fill sizes="(min-width: 1024px) 380px, 90vw" className="object-cover" />
+    <div ref={ref} className={`relative aspect-[4/5] overflow-hidden bg-st-stone ${wide ? 'w-full' : 'max-w-sm'} ${className}`}>
+      <Image src={src} alt={alt} fill sizes="(min-width: 1024px) 420px, 90vw" className="object-cover" style={{ objectPosition: `${pos[0] * 100}% ${pos[1] * 100}%` }} />
       {state !== 'idle' && !done && <canvas ref={cv} aria-hidden className="absolute inset-0 h-full w-full transition-opacity duration-200" />}
+      {children}
     </div>
   );
 }

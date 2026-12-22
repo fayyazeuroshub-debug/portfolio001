@@ -33,9 +33,14 @@
   --paper-ring: #18191b;
 }
 
+:root {
+  /* Shared page grid: frame lines sit one gutter in from the viewport edges; the header is 56px. */
+  --gutter: clamp(16px, 3.2vw, 48px);
+  --nav-h: 56px;
+}
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 84px;
+  scroll-padding-top: var(--nav-h);
 }
 body {
   background: var(--ivory);
@@ -175,4 +180,47 @@ html.has-cursor select {
 @media (prefers-reduced-motion: reduce) {
   .mf-loader { display: none; }
   .ov-swap { animation: none; }
+}
+
+/* Availability indicator: a soft halo that breathes out from a steady dot. */
+.status-dot { position: relative; display: inline-flex; width: 7px; height: 7px; flex: none; }
+.status-dot::before,
+.status-dot::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: #1f5a43; }
+.status-dot::before { animation: status-halo 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite; opacity: 0; }
+.status-dot::after { animation: status-core 2.6s ease-in-out infinite; }
+.status-dot--light::before,
+.status-dot--light::after { background: #8dbba5; }
+@keyframes status-halo {
+  0% { transform: scale(1); opacity: 0.32; }
+  70%, 100% { transform: scale(2.6); opacity: 0; }
+}
+@keyframes status-core {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.72; transform: scale(0.88); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-dot::before { animation: none; opacity: 0; }
+  .status-dot::after { animation: none; }
+}
+
+/* Fine square drafting grid (opening screen). */
+.drafting-grid {
+  background-image:
+    linear-gradient(to right, rgb(27 29 26 / 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(27 29 26 / 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: var(--gutter) 0;
+}
+
+/* Monogram: the trend line redraws when the logo is hovered or focused. */
+.mf-mono-line { stroke-dasharray: 1; stroke-dashoffset: 0; }
+a:hover .mf-mono-line,
+a:focus-visible .mf-mono-line { animation: mf-trend 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+a:hover .mf-mono-tip,
+a:focus-visible .mf-mono-tip { animation: mf-tip 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes mf-trend { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes mf-tip { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  a:hover .mf-mono-line, a:focus-visible .mf-mono-line, a:hover .mf-mono-tip, a:focus-visible .mf-mono-tip { animation: none; }
+  #mobile-nav li { animation: none !important; }
 }

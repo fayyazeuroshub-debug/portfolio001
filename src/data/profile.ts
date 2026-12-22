@@ -16,6 +16,8 @@ export const profile = {
   summary:
     'A creative, technology-oriented professional who combines AI tools, graphic design and business development to build engaging digital content, practical solutions and long-term client relationships — with strong problem-solving, communication and adaptability.',
   availability: 'Open to business development and Upwork operations roles',
+  /** What the site shows for location: the country only. */
+  region: 'Pakistan',
 };
 
 export type Role = {
@@ -80,6 +82,8 @@ export const education = {
   degree: 'Bachelor of Science (BS) in Computer Science',
   school: 'Fauji Foundation University, Rawalpindi Campus (FURC)',
   period: '2012 – 2016',
+  /** Shown on the site (no city). */
+  schoolShort: 'Fauji Foundation University (FURC)',
 };
 
 export const languages = [

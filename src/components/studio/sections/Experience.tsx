@@ -59,7 +59,7 @@ export function Experience() {
               </Reveal>
               <Reveal delay={80} className="lg:col-span-4">
                 <h3 className="font-name text-2xl font-extrabold leading-tight tracking-tight">BS Computer Science</h3>
-                <p className="mt-2 text-st-mute">{education.school}</p>
+                <p className="mt-2 text-st-mute">{education.schoolShort}</p>
               </Reveal>
               <Reveal delay={160} className="lg:col-span-5">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Languages</p>

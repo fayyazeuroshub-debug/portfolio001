@@ -10,31 +10,37 @@ import { prefersReduced } from './motion';
  */
 
 export const EASE = 'cubic-bezier(.2,.8,.2,1)';
-/** Page gutters and the framed column every section shares (same as the desk hero). */
-export const FRAME = 'relative mx-auto max-w-[1440px] border-x border-st-line';
-export const PAD = 'px-5 md:px-10';
+/** Header height in px (55px bar + 1px rule), mirrored by --nav-h in globals.css. */
+export const NAV_H = 56;
+/** The framed column every section shares: its side rules sit one gutter (--gutter) in from the viewport edges. */
+export const FRAME = 'relative mx-[var(--gutter)] border-x border-st-line';
+/** Inner padding inside the frame, the same in every section (16 / 24 / 32px). */
+export const PAD = 'px-4 sm:px-6 lg:px-8';
 
 /** 'idle' = leave as rendered, 'wait' = below the screen and hidden, 'in' = revealed. */
-export function useEnter<T extends Element>(threshold = 0.2, margin = '0px 0px -8% 0px') {
+export function useEnter<T extends Element>(threshold = 0.2, margin = '0px 0px -8% 0px', replay = false) {
   const ref = useRef<T>(null);
   const [state, setState] = useState<'idle' | 'wait' | 'in'>('idle');
   useEffect(() => {
     const el = ref.current;
     if (!el || prefersReduced() || typeof IntersectionObserver === 'undefined') return;
-    if (el.getBoundingClientRect().top < window.innerHeight * 0.92) return;
-    setState('wait');
+    if (!replay && el.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    if (el.getBoundingClientRect().top >= window.innerHeight * 0.92) setState('wait');
     const io = new IntersectionObserver(
       ([e]) => {
         if (e.isIntersecting) {
           setState('in');
-          io.disconnect();
+          if (!replay) io.disconnect();
+        } else if (replay && e.boundingClientRect.top > 0) {
+          // Scrolled back up past it: hide again so it plays once more on the way down.
+          setState('wait');
         }
       },
       { threshold, rootMargin: margin },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [threshold, margin]);
+  }, [threshold, margin, replay]);
   return [ref, state] as const;
 }
 
@@ -49,8 +55,8 @@ export function useRunProgress(ref: RefObject<HTMLElement | null>, enabled = tru
     const measure = () => {
       raf = 0;
       const r = el.getBoundingClientRect();
-      const run = r.height - (window.innerHeight - 65);
-      setP(run > 0 ? Math.min(1, Math.max(0, (65 - r.top) / run)) : r.top < 65 ? 1 : 0);
+      const run = r.height - (window.innerHeight - NAV_H);
+      setP(run > 0 ? Math.min(1, Math.max(0, (NAV_H - r.top) / run)) : r.top < NAV_H ? 1 : 0);
     };
     const on = () => {
       if (!raf) raf = requestAnimationFrame(measure);
@@ -116,8 +122,8 @@ export const smooth = (v: number, a: number, b: number) => {
 };
 
 /** Words rise out of their own masks, one after another. */
-export function MaskWords({ text, className = '', delay = 0, step = 45 }: { text: string; className?: string; delay?: number; step?: number }) {
-  const [ref, state] = useEnter<HTMLSpanElement>(0.4);
+export function MaskWords({ text, className = '', delay = 0, step = 45, replay = false, ease = EASE, dur = 0.9 }: { text: string; className?: string; delay?: number; step?: number; replay?: boolean; ease?: string; dur?: number }) {
+  const [ref, state] = useEnter<HTMLSpanElement>(0.4, undefined, replay);
   const words = text.split(' ');
   return (
     <span ref={ref} className={className}>
@@ -131,7 +137,7 @@ export function MaskWords({ text, className = '', delay = 0, step = 45 }: { text
                 ? undefined
                 : {
                     transform: state === 'wait' ? 'translateY(108%)' : 'none',
-                    transition: `transform 0.9s ${EASE} ${delay + i * step}ms`,
+                    transition: `transform ${dur}s ${ease} ${state === 'wait' ? 0 : delay + i * step}ms`,
                   }
             }
           >
@@ -146,8 +152,8 @@ export function MaskWords({ text, className = '', delay = 0, step = 45 }: { text
 }
 
 /** A block that fades and rises a little when it enters. */
-export function Reveal({ children, className = '', delay = 0, y = 18, as: Tag = 'div', style }: { children: ReactNode; className?: string; delay?: number; y?: number; as?: 'div' | 'li' | 'p' | 'span' | 'article'; style?: CSSProperties }) {
-  const [ref, state] = useEnter<HTMLElement>(0.15);
+export function Reveal({ children, className = '', delay = 0, y = 18, as: Tag = 'div', style, replay = false }: { children: ReactNode; className?: string; delay?: number; y?: number; as?: 'div' | 'li' | 'p' | 'span' | 'article' | 'dd'; style?: CSSProperties; replay?: boolean }) {
+  const [ref, state] = useEnter<HTMLElement>(0.15, undefined, replay);
   const s: CSSProperties | undefined =
     state === 'idle'
       ? style
@@ -155,13 +161,28 @@ export function Reveal({ children, className = '', delay = 0, y = 18, as: Tag = 
           ...style,
           opacity: state === 'wait' ? 0 : 1,
           transform: state === 'wait' ? `translateY(${y}px)` : 'none',
-          transition: `opacity 0.7s ease ${delay}ms, transform 0.9s ${EASE} ${delay}ms`,
+          transition: `opacity 0.7s ease ${state === 'wait' ? 0 : delay}ms, transform 0.9s ${EASE} ${state === 'wait' ? 0 : delay}ms`,
         };
   const T = Tag as 'div';
   return (
     <T ref={ref as RefObject<HTMLDivElement>} className={className} style={s}>
       {children}
     </T>
+  );
+}
+
+/** The availability indicator: a steady green dot with a soft halo (static with reduced motion). */
+export function StatusDot({ light = false, className = '' }: { light?: boolean; className?: string }) {
+  return <span aria-hidden className={`status-dot ${light ? 'status-dot--light' : ''} ${className}`} />;
+}
+
+/** A small crosshair centred on a frame intersection; place it with `className` (e.g. "left-[41.666%] top-0"). */
+export function Cross({ className = '' }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`pointer-events-none absolute z-[1] h-3 w-3 -translate-x-1/2 -translate-y-1/2 text-st-ink/45 before:absolute before:left-1/2 before:top-0 before:h-3 before:w-px before:-translate-x-1/2 before:bg-current after:absolute after:left-0 after:top-1/2 after:h-px after:w-3 after:-translate-y-1/2 after:bg-current ${className}`}
+    />
   );
 }
 

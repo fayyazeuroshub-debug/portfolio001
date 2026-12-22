@@ -59,7 +59,7 @@ function Row({ items, shift }: { items: { name: string; group: string }[]; shift
     </li>
   );
   return (
-    <ul className="flex w-max gap-3 px-5 will-change-transform motion-reduce:!transform-none md:px-10" style={{ transform: `translateX(${shift.toFixed(2)}%)` }}>
+    <ul className="flex w-max gap-3 px-4 will-change-transform motion-reduce:!transform-none sm:px-6 lg:px-8" style={{ transform: `translateX(${shift.toFixed(2)}%)` }}>
       {items.map((t, i) => card(t, i, false))}
       {items.map((t, i) => card(t, i, true))}
     </ul>

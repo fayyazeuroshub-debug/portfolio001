@@ -9,6 +9,7 @@ import { CAR_CREDIT } from '@/data/carModel';
 import { DeskPanel } from './DeskPanel';
 import { IsoDesk } from './IsoDesk';
 import { useDamped, useOnce, useTween } from './motion';
+import { StatusDot } from './kit';
 import type { OsView } from './StudioOS';
 
 const StudioOS = dynamic(() => import('./StudioOS').then((m) => m.StudioOS), { ssr: false });
@@ -108,8 +109,8 @@ export function StudioHero() {
       const el = sectionRef.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      const run = r.height - (window.innerHeight - 65); // the sticky frame sits below the 65px header
-      setProgress(run > 0 ? Math.min(1, Math.max(0, (65 - r.top) / run)) : 1);
+      const run = r.height - (window.innerHeight - 56); // the sticky frame sits below the 56px header
+      setProgress(run > 0 ? Math.min(1, Math.max(0, (56 - r.top) / run)) : 1);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(measure);
@@ -220,8 +221,8 @@ export function StudioHero() {
     const target = STAGES[i].at;
     const el = sectionRef.current;
     if (pinned && el) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 65;
-      const run = el.offsetHeight - (window.innerHeight - 65);
+      const top = el.getBoundingClientRect().top + window.scrollY - 56;
+      const run = el.offsetHeight - (window.innerHeight - 56);
       window.scrollTo({ top: top + run * target + (i === 2 ? 4 : 0), behavior: reduced() ? 'auto' : 'smooth' });
     } else setProgress(target);
   };
@@ -311,9 +312,9 @@ export function StudioHero() {
 
   return (
     <>
-      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} onKeyUp={onSectionKeyUp} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-65px)]' : ''}`}>
-        <div ref={frameRef} className={pinned ? 'sticky top-[65px] h-[calc(100svh-65px)] overflow-hidden' : ''}>
-          <div className="relative mx-auto flex h-full max-w-[1440px] flex-col border-x border-st-line">
+      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} onKeyUp={onSectionKeyUp} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-56px)]' : ''}`}>
+        <div ref={frameRef} className={pinned ? 'sticky top-[56px] h-[calc(100svh-56px)] overflow-hidden' : ''}>
+          <div className="relative mx-[var(--gutter)] flex h-full flex-col border-x border-st-line">
             {/* Drafting marks */}
             <span aria-hidden className={`${plus} -left-1.5 -top-1.5`} />
             <span aria-hidden className={`${plus} -right-1.5 -top-1.5`} />
@@ -323,7 +324,7 @@ export function StudioHero() {
             <div className="grid min-h-0 flex-1 lg:grid-cols-12">
               {/* Left column: who, what, two actions */}
               <div
-                className="flex flex-col justify-between gap-10 border-st-line px-5 pb-8 pt-10 md:px-10 lg:col-span-5 lg:border-r lg:py-10 lg:[@media(max-height:760px)]:gap-4 lg:[@media(max-height:760px)]:py-6 [&>*]:[opacity:var(--hk-o,1)] [&>*]:[transform:var(--hk-t,none)] [&>*]:[visibility:var(--hk-v,visible)]"
+                className="flex flex-col justify-between gap-10 border-st-line px-4 pb-8 pt-10 sm:px-6 lg:col-span-5 lg:px-8 lg:border-r lg:py-10 lg:[@media(max-height:760px)]:gap-4 lg:[@media(max-height:760px)]:py-6 [&>*]:[opacity:var(--hk-o,1)] [&>*]:[transform:var(--hk-t,none)] [&>*]:[visibility:var(--hk-v,visible)]"
                 style={leftK > 0 ? ({ '--hk-o': 1 - leftK, '--hk-t': `translateY(${(-28 * leftK).toFixed(1)}px)`, '--hk-v': leftK >= 1 ? 'hidden' : 'visible' } as React.CSSProperties) : undefined}
               >
                 <div>
@@ -332,10 +333,7 @@ export function StudioHero() {
                       <span className="text-st-oxide">[01]</span> Workspace
                     </span>
                     <span className="flex items-center gap-2 text-st-mute">
-                      <span aria-hidden className="relative flex h-2 w-2">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-st-oxide/50 motion-reduce:animate-none" />
-                        <span className="relative inline-flex h-2 w-2 rounded-full bg-st-oxide" />
-                      </span>
+                      <StatusDot />
                       Open to new roles
                     </span>
                   </p>
@@ -432,7 +430,7 @@ export function StudioHero() {
               </div>
 
               {/* Small screens: the same objects as plain buttons (also the fallback if the drawing cannot be used). */}
-              <div className="border-t border-st-line px-5 py-4 lg:hidden">
+              <div className="border-t border-st-line px-4 py-4 sm:px-6 lg:hidden">
                 <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-st-mute">On the desk</p>
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {DESK_OBJECTS.filter((o) => !o.inside || o.inside === drawer).map((o) => (
@@ -454,7 +452,7 @@ export function StudioHero() {
 
             {/* Bottom bar: render stages, hint, scroll cue */}
             <div
-              className="relative z-10 flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line bg-st-paper px-5 py-3 [&>*]:[opacity:var(--hk-o,1)] [&>*]:[visibility:var(--hk-v,visible)] font-mono text-[10px] uppercase tracking-[0.14em] md:px-10"
+              className="relative z-10 flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line bg-st-paper px-4 py-3 sm:px-6 lg:px-8 [&>*]:[opacity:var(--hk-o,1)] [&>*]:[visibility:var(--hk-v,visible)] font-mono text-[10px] uppercase tracking-[0.14em] md:px-10"
               style={barK > 0 ? ({ '--hk-o': 1 - barK, '--hk-v': barK >= 1 ? 'hidden' : 'visible' } as React.CSSProperties) : undefined}
             >
               <ol className="flex items-center gap-1" aria-label="Drawing stages">

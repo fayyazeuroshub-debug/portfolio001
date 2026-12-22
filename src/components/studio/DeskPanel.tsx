@@ -138,7 +138,7 @@ function Books() {
         {tab === 1 && (
           <div>
             <p className="font-display text-xl">{education.degree}</p>
-            <p className="mt-1 text-sm text-st-mute">{education.school}</p>
+            <p className="mt-1 text-sm text-st-mute">{education.schoolShort}</p>
             <p className="mt-1 font-mono text-xs text-st-mute">{education.period}</p>
             <p className="mt-4 border-t border-st-line pt-3 text-xs text-st-mute">Certifications: Add verified details</p>
           </div>

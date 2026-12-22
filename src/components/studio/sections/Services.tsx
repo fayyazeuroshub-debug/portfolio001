@@ -38,8 +38,8 @@ export function Services() {
   }
 
   return (
-    <section id="services" ref={ref} aria-labelledby="services-title" className="relative h-[calc(320svh-65px)]">
-      <div className={`${FRAME} sticky top-[65px] h-[calc(100svh-65px)] overflow-hidden border-t border-st-line`}>
+    <section id="services" ref={ref} aria-labelledby="services-title" className="relative h-[calc(320svh-56px)]">
+      <div className={`${FRAME} sticky top-[56px] h-[calc(100svh-56px)] overflow-hidden border-t border-st-line`}>
         <Marks />
         <div className={`flex h-full flex-col ${PAD} pb-8 pt-10 [@media(max-height:800px)]:pt-6`}>
           <Head id="services" n="03" label="Services" title="Six disciplines, one pipeline." intro={INTRO} />
@@ -198,8 +198,8 @@ export function Statement() {
   const words = text.split(' ');
   const lit = pin ? Math.round(ramp(p, 0.08, 0.8) * words.length) : words.length;
   return (
-    <section ref={ref} aria-label="Statement" className={pin ? 'relative h-[calc(200svh-65px)]' : 'relative'}>
-      <div className={`${FRAME} ${pin ? 'sticky top-[65px] h-[calc(100svh-65px)]' : ''} overflow-hidden border-t border-st-line`}>
+    <section ref={ref} aria-label="Statement" className={pin ? 'relative h-[calc(200svh-56px)]' : 'relative'}>
+      <div className={`${FRAME} ${pin ? 'sticky top-[56px] h-[calc(100svh-56px)]' : ''} overflow-hidden border-t border-st-line`}>
         {/* drafting grid */}
         <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-6">
           {Array.from({ length: 6 }, (_, i) => (

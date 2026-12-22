@@ -293,7 +293,7 @@ function Overview({ open }: { open: (v: OsView) => void }) {
         </div>
         <div>
           <dt className="text-st-paper/50">Based in</dt>
-          <dd className="mt-0.5 text-st-paper/85">{profile.location}</dd>
+          <dd className="mt-0.5 text-st-paper/85">{profile.region} · PKT (UTC+5)</dd>
         </div>
       </dl>
       <div className="mt-5 grid gap-px bg-white/10 sm:grid-cols-2">
@@ -634,7 +634,7 @@ function CvApp() {
           </h4>
           <p className="mt-4 font-medium">{education.degree}</p>
           <p className="text-sm text-st-mute">
-            {education.school} · {education.period}
+            {education.schoolShort} · {education.period}
           </p>
         </section>
         <section aria-labelledby="cv-lang">
