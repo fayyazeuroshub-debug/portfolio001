@@ -35,14 +35,14 @@ const SIN = 0.5;
 const K = 3.2;
 const P = (x: number, y: number, z: number): Pt => [(x - y) * COS * K, ((x + y) * SIN - z) * K];
 
-const INK = '#16181b';
-const PAPER = '#ECE8E1';
+const INK = '#1b1d1a';
+const PAPER = '#F2EFE8';
 const STEEL = '#2b2e33';
 const OAK = '#c9a77c';
 const OAK_LIGHT = '#d6b98f';
 const STONE = '#e4dccd';
 const SHEET = '#f6f3ed';
-const OXIDE = '#9a3a20';
+const OXIDE = '#1f5a43';
 
 /** Darken a hex colour by `k` (0–1). */
 function shade(hex: string, k: number) {
@@ -253,7 +253,7 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
           ),
         });
       } else {
-        ['#7c3a26', STEEL, '#b9ab95'].forEach((c, i) =>
+        ['#2f5d47', STEEL, '#b9ab95'].forEach((c, i) =>
           add({ key: `case-${i}`, id: 'casefiles', box: [11 + i, 41 + i, 82 - i, 106 - i, z1 + 1 + i * 1.6, z1 + 2.6 + i * 1.6], color: c, opacity: f }),
         );
         add({
@@ -276,7 +276,7 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
   drawer('drawer-bottom', 8, 38, open.bottom, 'CASES', 'casefiles');
 
   // On the desk, back to front.
-  ['#9a3a20', STEEL, '#b9ab95'].forEach((c, i) =>
+  ['#1f5a43', STEEL, '#b9ab95'].forEach((c, i) =>
     add({ key: `book-${i}`, id: 'books', box: [[8, 34, 12, 30, 76, 80], [10, 32, 13, 29, 80, 83], [9, 31, 14, 28, 83, 87]][i] as Box, color: c }),
   );
   add({
@@ -345,7 +345,7 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
     key: 'folio',
     id: 'folio',
     box: [98, 126, 63, 77, 76, 77.4],
-    color: '#4e2419',
+    color: '#24473a',
     draw: (L) => (
       <g transform={topM(98, 63, 77.4)}>
         <rect x={3} y={2} width={22} height={10} fill="none" stroke={L === 'render' ? 'rgba(255,228,205,0.5)' : INK} strokeWidth={0.8} {...ns} />
@@ -451,7 +451,7 @@ function buildScene(open: { top: number; bottom: number }, lamp: number, carX = 
 function screenArt(L: Layer, screen: number, power: number, marker = true) {
   return (
         <g transform={frontM(38, 20, 128)} data-screen-art="">
-          <rect data-screen={marker ? '' : undefined} x={2} y={2} width={60} height={34} fill={L === 'render' ? '#f7f5f0' : PAPER} stroke={inkFor(L)} strokeWidth={1} {...ns} />
+          <rect data-screen={marker ? '' : undefined} x={2} y={2} width={60} height={34} fill={L === 'render' ? '#f9f7f2' : PAPER} stroke={inkFor(L)} strokeWidth={1} {...ns} />
           <text x={5} y={8} fontSize={3.6} fill={inkFor(L)} style={{ fontFamily: 'var(--font-display)' }}>
             Dealflow OS
           </text>
@@ -465,7 +465,7 @@ function screenArt(L: Layer, screen: number, power: number, marker = true) {
           <polyline
             points={[13, 21, 18, 20, 23, 6, 24, 18, 10, 10].map((v, i) => `${7.2 + i * 5},${32 - v * 0.9}`).join(' ')}
             fill="none"
-            stroke={L === 'line' ? INK : '#c0714f'}
+            stroke={L === 'line' ? INK : '#5e9479'}
             strokeWidth={1.4}
             pathLength={1}
             strokeDasharray="1 1"
@@ -476,7 +476,7 @@ function screenArt(L: Layer, screen: number, power: number, marker = true) {
             // Power-on: the dark screen, a bright line that opens to the full picture, then the content.
             <g pointerEvents="none">
               <rect x={2} y={2} width={60} height={34} fill="#111214" opacity={power < 0.5 ? 1 : 0} />
-              <rect x={2} y={19 - 17 * k01((power - 0.12) / 0.38)} width={60} height={Math.max(0.4, 34 * k01((power - 0.12) / 0.38))} fill="#f7f5f0" opacity={power < 0.12 ? power / 0.12 : power < 0.5 ? 1 : 1 - (power - 0.5) / 0.5} />
+              <rect x={2} y={19 - 17 * k01((power - 0.12) / 0.38)} width={60} height={Math.max(0.4, 34 * k01((power - 0.12) / 0.38))} fill="#f9f7f2" opacity={power < 0.12 ? power / 0.12 : power < 0.5 ? 1 : 1 - (power - 0.5) / 0.5} />
             </g>
           )}
         </g>
@@ -982,11 +982,11 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
             <g key={c.id} opacity={on ? 1 : 0.85}>
               <polyline points={`${ax},${ay} ${lx},${ay + c.dy * 0.6} ${lx},${ly}`} fill="none" stroke={on ? OXIDE : INK} strokeDasharray="3 4" strokeWidth={1} />
               <circle cx={ax} cy={ay} r={3.2} fill={on ? OXIDE : INK} />
-              <rect x={bx} y={ly - 11} width={w} height={22} fill={on ? INK : '#f7f5f0'} stroke={INK} strokeWidth={1} />
-              <text x={bx + 9} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : OXIDE}>
+              <rect x={bx} y={ly - 11} width={w} height={22} fill={on ? INK : '#f9f7f2'} stroke={INK} strokeWidth={1} />
+              <text x={bx + 9} y={ly + 4} fontSize={11} fill={on ? '#f9f7f2' : OXIDE}>
                 [{deskObject(c.id)?.key}]
               </text>
-              <text x={bx + 33} y={ly + 4} fontSize={11} fill={on ? '#f7f5f0' : INK} letterSpacing="0.04em">
+              <text x={bx + 33} y={ly + 4} fontSize={11} fill={on ? '#f9f7f2' : INK} letterSpacing="0.04em">
                 {c.text.toUpperCase()}
               </text>
             </g>
@@ -1053,7 +1053,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
         return (
           <g key={`peek-${peekId}`} ref={fadeIn} aria-hidden pointerEvents="none" className="hidden lg:inline" style={{ fontFamily: 'var(--font-mono)' }}>
             <rect x={x} y={y} width={w} height={20} fill={INK} />
-            <text x={x + 10} y={y + 13.5} fontSize={10.5} fill="#f7f5f0" letterSpacing="0.02em">
+            <text x={x + 10} y={y + 13.5} fontSize={10.5} fill="#f9f7f2" letterSpacing="0.02em">
               {text}
             </text>
           </g>

@@ -6,7 +6,6 @@ import { careerLabel, profile } from '@/data/profile';
 import { REPORT_PERIOD } from '@/data/report';
 import { CAR_DRIVE_END, CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, type DeskObject, type DeskPanelId } from '@/data/studioDesk';
 import { CAR_CREDIT } from '@/data/carModel';
-import { DeskCursor, useDeskCursor } from './DeskCursor';
 import { DeskPanel } from './DeskPanel';
 import { IsoDesk } from './IsoDesk';
 import { useDamped, useOnce, useTween } from './motion';
@@ -43,7 +42,6 @@ function goToSection(id: string) {
 
 export function StudioHero() {
   const sectionRef = useRef<HTMLElement>(null);
-  const cursorOn = useDeskCursor();
   const drawingRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
   const [scrollP, setProgress] = useState(0);
@@ -313,8 +311,7 @@ export function StudioHero() {
 
   return (
     <>
-      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} onKeyUp={onSectionKeyUp} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-65px)]' : ''} ${cursorOn ? 'cursor-none [&_*]:!cursor-none' : ''}`}>
-        <DeskCursor sectionRef={sectionRef} on={cursorOn} />
+      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} onKeyUp={onSectionKeyUp} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-65px)]' : ''}`}>
         <div ref={frameRef} className={pinned ? 'sticky top-[65px] h-[calc(100svh-65px)] overflow-hidden' : ''}>
           <div className="relative mx-auto flex h-full max-w-[1440px] flex-col border-x border-st-line">
             {/* Drafting marks */}
@@ -332,7 +329,7 @@ export function StudioHero() {
                 <div>
                   <p className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em]">
                     <span>
-                      <span className="text-st-oxide">[01]</span> Dealflow Studio
+                      <span className="text-st-oxide">[01]</span> Workspace
                     </span>
                     <span className="flex items-center gap-2 text-st-mute">
                       <span aria-hidden className="relative flex h-2 w-2">
@@ -350,7 +347,7 @@ export function StudioHero() {
                       <span className="hero-rise block [animation-delay:120ms]">Fayyaz</span>
                     </span>
                   </h1>
-                  <p className="mt-5 font-mono text-xs uppercase tracking-[0.16em] text-st-oxide lg:[@media(max-height:760px)]:mt-3">Business development · Upwork operations</p>
+                  <p className="mt-5 font-mono text-xs uppercase tracking-[0.16em] text-st-oxide lg:[@media(max-height:760px)]:mt-3">Business Development Executive · Upwork Operations</p>
                   <p className="mt-6 max-w-md text-[16px] leading-relaxed text-st-mute lg:[@media(max-height:760px)]:mt-3">
                     From job post to <em className="font-display text-st-ink">client conversation</em>: lead research, qualification, tailored proposals and steady follow-up, run as one pipeline.
                   </p>
@@ -358,7 +355,7 @@ export function StudioHero() {
                     <button
                       type="button"
                       onClick={(e) => activate(deskObject('monitor')!, e.currentTarget)}
-                      className="group flex items-center gap-3 bg-st-ink py-2 pl-5 pr-2 font-mono text-xs uppercase tracking-wider text-st-paper transition hover:bg-st-oxide"
+                      className="group flex items-center gap-3 bg-st-oxide py-2 pl-5 pr-2 font-mono text-xs uppercase tracking-wider text-st-paper transition hover:bg-st-ink"
                     >
                       Open the computer
                       <span aria-hidden className="grid h-7 w-7 place-items-center border border-st-paper/30 transition group-hover:translate-x-0.5">

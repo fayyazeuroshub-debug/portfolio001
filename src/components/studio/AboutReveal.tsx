@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { prefersReduced } from './motion';
 
 /**
@@ -35,7 +35,7 @@ function useEnter<T extends Element>(threshold = 0.25) {
 }
 
 /** The portrait resolves from coarse pixels to the photo as it enters, then the canvas steps aside. */
-export function PixelPortrait({ src, alt }: { src: string; alt: string }) {
+export function PixelPortrait({ src, alt, wide = false }: { src: string; alt: string; wide?: boolean }) {
   const [ref, state] = useEnter<HTMLDivElement>(0.3);
   const cv = useRef<HTMLCanvasElement>(null);
   const [done, setDone] = useState(false);
@@ -97,34 +97,10 @@ export function PixelPortrait({ src, alt }: { src: string; alt: string }) {
   }, [state, src, ref]);
 
   return (
-    <div ref={ref} className="relative aspect-[4/5] max-w-sm overflow-hidden bg-st-stone">
+    <div ref={ref} className={`relative aspect-[4/5] overflow-hidden bg-st-stone ${wide ? 'w-full' : 'max-w-sm'}`}>
       <Image src={src} alt={alt} fill sizes="(min-width: 1024px) 380px, 90vw" className="object-cover" />
       {state !== 'idle' && !done && <canvas ref={cv} aria-hidden className="absolute inset-0 h-full w-full transition-opacity duration-200" />}
     </div>
-  );
-}
-
-/** Text that rises out of a mask when it enters (used for the label and heading). */
-export function Rise({ children, delay = 0, className = '' }: { children: ReactNode; delay?: number; className?: string }) {
-  const [ref, state] = useEnter<HTMLSpanElement>(0.5);
-  const hidden = state === 'wait';
-  return (
-    <span ref={ref} className={`block overflow-hidden pb-[0.08em] ${className}`}>
-      <span
-        className="block"
-        style={
-          state === 'idle'
-            ? undefined
-            : {
-                transform: hidden ? 'translateY(105%)' : 'none',
-                opacity: hidden ? 0 : 1,
-                transition: `transform 0.8s cubic-bezier(.2,.8,.2,1) ${delay}ms, opacity 0.5s ease ${delay}ms`,
-              }
-        }
-      >
-        {children}
-      </span>
-    </span>
   );
 }
 
@@ -161,7 +137,7 @@ export function FillWords({ text, className = '' }: { text: string; className?: 
   return (
     <p ref={ref} className={className}>
       {words.map((w, i) => (
-        <span key={i} className="transition-colors duration-300" style={{ color: i < lit ? undefined : 'rgb(22 24 27 / 0.22)' }}>
+        <span key={i} className="transition-colors duration-300" style={{ color: i < lit ? undefined : 'rgb(27 29 26 / 0.22)' }}>
           {w}
           {i < words.length - 1 ? ' ' : ''}
         </span>

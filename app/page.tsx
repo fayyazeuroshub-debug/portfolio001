@@ -1,7 +1,16 @@
 import type { Viewport } from 'next';
 import { StudioHeader } from '@/components/studio/StudioHeader';
 import { StudioHero } from '@/components/studio/StudioHero';
-import { About, CaseStudies, Contact, Overview, Process, Services } from '@/components/studio/StudioSections';
+import { Loader } from '@/components/studio/Loader';
+import { SiteCursor } from '@/components/studio/SiteCursor';
+import { About } from '@/components/studio/sections/About';
+import { Cases } from '@/components/studio/sections/Cases';
+import { Contact, Footer } from '@/components/studio/sections/Contact';
+import { Experience } from '@/components/studio/sections/Experience';
+import { Overview } from '@/components/studio/sections/Overview';
+import { Process } from '@/components/studio/sections/Process';
+import { Services, Statement } from '@/components/studio/sections/Services';
+import { Tools } from '@/components/studio/sections/Tools';
 import { profile } from '@/data/profile';
 import { site, siteUrl } from '@/data/site';
 
@@ -21,7 +30,7 @@ const personLd = {
 /** Rebuild daily so experience durations stay current. */
 export const revalidate = 86400;
 
-export const viewport: Viewport = { themeColor: '#ece8e1' };
+export const viewport: Viewport = { themeColor: '#f2efe8' };
 
 export default function Home() {
   return (
@@ -31,12 +40,18 @@ export default function Home() {
       <main id="main">
         <StudioHero />
         <About />
-        <Overview />
         <Services />
-        <CaseStudies />
+        <Statement />
         <Process />
+        <Overview />
+        <Tools />
+        <Experience />
+        <Cases />
         <Contact />
       </main>
+      <Footer />
+      <SiteCursor />
+      <Loader />
     </div>
   );
 }

@@ -53,14 +53,14 @@ export const P = (x: number, y: number, z: number): Pt => [(x - y) * COS * K, ((
 /** Desk → world. */
 const W = (x: number, y: number, z: number) => new THREE.Vector3(x, z, y);
 
-const INK = '#16181b';
-const PAPER = '#ECE8E1';
+const INK = '#1b1d1a';
+const PAPER = '#F2EFE8';
 const STEEL = '#2b2e33';
 const OAK = '#c9a77c';
 const OAK_LIGHT = '#d6b98f';
 const STONE = '#e4dccd';
 const SHEET = '#f6f3ed';
-const OXIDE = '#9a3a20';
+const OXIDE = '#1f5a43';
 
 type Box = [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number];
 type Mats = { line: THREE.Material | null; render: THREE.Material | null };
@@ -497,7 +497,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   const caseObj = object('casefiles', W(26, 60, 36), { shown: () => st.openBottom > 0.55 });
   {
     const o = caseObj.group.position;
-    ['#7c3a26', STEEL, '#b9ab95'].forEach((c, i) => caseObj.group.add(box([12 + i, 40 + i, 46 - i, 72 - i, 33 + i * 1.8, 34.6 + i * 1.8], c, { origin: o })));
+    ['#2f5d47', STEEL, '#b9ab95'].forEach((c, i) => caseObj.group.add(box([12 + i, 40 + i, 46 - i, 72 - i, 33 + i * 1.8, 34.6 + i * 1.8], c, { origin: o })));
     caseObj.group.add(
       decal('top', [15, 47, 38.3], 20, 7, (g) => {
         g.fillStyle = SHEET;
@@ -516,7 +516,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   {
     const o = books.group.position;
     const specs: [Box, string][] = [
-      [[8, 34, 12, 30, 76, 80], '#9a3a20'],
+      [[8, 34, 12, 30, 76, 80], '#1f5a43'],
       [[10, 32, 13, 29, 80, 83], STEEL],
       [[9, 31, 14, 28, 83, 87], '#b9ab95'],
     ];
@@ -583,7 +583,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
           g.fillStyle = logged ? 'rgba(154,58,32,0.85)' : 'rgba(154,58,32,0.22)';
           g.fillRect(x - 0.15, y - 0.05, 2.25, 1.95);
         }
-        g.fillStyle = day === calHover || (inPeriod && logged) ? '#f7f5f0' : 'rgba(22,24,27,0.7)';
+        g.fillStyle = day === calHover || (inPeriod && logged) ? '#f9f7f2' : 'rgba(22,24,27,0.7)';
         g.font = `1.2px ${MONO()}`;
         g.textAlign = 'center';
         g.fillText(String(day), x + 0.98, y + 1.35);
@@ -615,7 +615,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     const s = screenCv.width / 60;
     g.save();
     g.scale(s, s);
-    g.fillStyle = '#f7f5f0';
+    g.fillStyle = '#f9f7f2';
     g.fillRect(0, 0, 60, 34);
     g.fillStyle = INK;
     g.font = `3.6px ${DISPLAY()}`;
@@ -630,7 +630,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     });
     const k = Math.min(1, Math.max(0, (screen - 0.3) / 0.7));
     if (k > 0) {
-      g.strokeStyle = '#c0714f';
+      g.strokeStyle = '#5e9479';
       g.lineWidth = 0.6;
       g.lineJoin = 'round';
       g.beginPath();
@@ -653,7 +653,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       }
       const open = Math.min(1, Math.max(0, (power - 0.12) / 0.38));
       g.globalAlpha = power < 0.12 ? power / 0.12 : power < 0.5 ? 1 : 1 - (power - 0.5) / 0.5;
-      g.fillStyle = '#f7f5f0';
+      g.fillStyle = '#f9f7f2';
       const h = Math.max(0.4, 34 * open);
       g.fillRect(0, 17 - h / 2, 60, h);
       g.globalAlpha = 1;
@@ -737,7 +737,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   const folioOpen = new Damp(0, 7);
   {
     const o = folio.group.position;
-    folio.group.add(box([98, 126, 63, 77, 76, 76.6], '#3c1b13', { origin: o }));
+    folio.group.add(box([98, 126, 63, 77, 76, 76.6], '#1d3a2d', { origin: o }));
     folio.group.add(
       decal('top', [99.5, 64, 76.6], 25, 12, (g) => {
         g.fillStyle = SHEET;
@@ -752,7 +752,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     folioCover.position.copy(W(112, 63, 77).sub(o));
     folio.group.add(folioCover);
     const c0 = W(112, 63, 77);
-    folioCover.add(box([98, 126, 63, 77, 76.6, 77.4], '#4e2419', { origin: c0 }));
+    folioCover.add(box([98, 126, 63, 77, 76.6, 77.4], '#24473a', { origin: c0 }));
     folioCover.add(
       decal('top', [101, 65, 77.4], 22, 10, (g) => {
         g.strokeStyle = 'rgba(255,228,205,0.6)';

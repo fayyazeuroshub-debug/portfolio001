@@ -15,7 +15,7 @@ export type OsView = OsApp | 'home';
 
 const SERIES = [
   { key: 'bids', label: 'Bids', color: '#2a2d31' },
-  { key: 'followUps', label: 'Follow-ups', color: '#c0714f' },
+  { key: 'followUps', label: 'Follow-ups', color: '#5e9479' },
 ];
 const BASIS: Record<Basis, string> = { verified: '● Verified report', cv: '● From CV', placeholder: '◌ Placeholder' };
 
@@ -196,7 +196,7 @@ export function StudioOS({ view, onNavigate, onClose }: { view: OsView; onNaviga
 function Desktop({ open }: { open: (v: OsView) => void }) {
   const show = reportKpis.filter((k) => ['bids', 'followups', 'leads', 'profiles'].includes(k.key));
   return (
-    <div className="min-h-full bg-[radial-gradient(ellipse_at_90%_-10%,rgba(154,58,32,0.28),transparent_55%),linear-gradient(165deg,#24272b,#16181b)] p-5 md:p-8">
+    <div className="min-h-full bg-[radial-gradient(ellipse_at_90%_-10%,rgba(154,58,32,0.28),transparent_55%),linear-gradient(165deg,#24272b,#1b1d1a)] p-5 md:p-8">
       <Overview open={open} />
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_330px]">
         <div>

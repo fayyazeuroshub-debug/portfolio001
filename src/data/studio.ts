@@ -4,13 +4,16 @@
  * explicit placeholder. No clients, metrics or results are invented.
  */
 
+/** Page sections after the desk, in order. The desk hero is [01]; these are numbered from 02. */
 export const SECTIONS = [
-  { id: 'about', label: 'About' },
-  { id: 'overview', label: 'Overview' },
-  { id: 'services', label: 'Services' },
-  { id: 'cases', label: 'Case studies' },
-  { id: 'process', label: 'Process' },
-  { id: 'contact', label: 'Contact' },
+  { id: 'about', label: 'About', n: '02' },
+  { id: 'services', label: 'Services', n: '03' },
+  { id: 'process', label: 'Process', n: '04' },
+  { id: 'overview', label: 'Overview', n: '05' },
+  { id: 'tools', label: 'Tools', n: '06' },
+  { id: 'experience', label: 'Experience', n: '07' },
+  { id: 'cases', label: 'Case studies', n: '08' },
+  { id: 'contact', label: 'Contact', n: '09' },
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]['id'];
 
@@ -65,6 +68,8 @@ export type CaseStudy = {
   challenge: string;
   action: string[];
   outcome: string[];
+  /** Tools and practices involved, as named in the CV or the report. */
+  tags: string[];
 };
 
 export const cases: CaseStudy[] = [
@@ -80,6 +85,7 @@ export const cases: CaseStudy[] = [
       'Filed an end-of-day report every working day in the required format.',
     ],
     outcome: ['59 bids submitted', '160+ client follow-ups', '7+ leads moved to discussion or a test task', 'EOD reports on 10 of 10 working days'],
+    tags: ['Upwork', '9 profiles', 'EOD reports'],
   },
   {
     id: 'followups',
@@ -93,6 +99,7 @@ export const cases: CaseStudy[] = [
       'Booked a client meeting without being prompted.',
     ],
     outcome: ['160+ follow-ups logged in the period, most of them personalised', '7+ leads in discussion or test-task stage'],
+    tags: ['Upwork', 'Client threads', 'Meetings'],
   },
   {
     id: 'cel',
@@ -102,6 +109,7 @@ export const cases: CaseStudy[] = [
     challenge: 'Support business development while keeping the brand visible and consistent.',
     action: ['Managed client communications and supported outreach.', 'Designed marketing materials and social content.', 'Coordinated with creative and technical teams.'],
     outcome: ['[Placeholder] Results were not quantified in the source documents. Add a verified outcome here.'],
+    tags: ['Outreach', 'Graphic design', 'Social media'],
   },
   {
     id: 'client',
@@ -111,6 +119,7 @@ export const cases: CaseStudy[] = [
     challenge: '[Placeholder] The client’s situation before the engagement.',
     action: ['[Placeholder] What was researched, proposed and coordinated.'],
     outcome: ['[Placeholder] A verified, client-approved result.'],
+    tags: [],
   },
 ];
 

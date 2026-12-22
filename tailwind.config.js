@@ -14,7 +14,8 @@ export default {
         graphite: { DEFAULT: '#18191B', 2: '#222427', 3: '#2E3034' },
         ink: '#1F1B16',
         // The Dealflow Studio: limestone, plaster, stone, ink, one oxide accent.
-        st: { bg: '#ECE8E1', paper: '#F7F5F0', stone: '#DDD7CC', line: '#CEC7BB', ink: '#16181B', ink2: '#24272B', mute: '#5C5852', oxide: '#9A3A20', 'oxide-light': '#D9896B' },
+        // Warm ivory, graphite ink, one deep green accent (token kept as "oxide" so every use follows).
+        st: { bg: '#F2EFE8', paper: '#F9F7F2', stone: '#E3DED4', line: '#D7D1C6', ink: '#1B1D1A', ink2: '#262925', mute: '#5D5E57', oxide: '#1F5A43', 'oxide-light': '#8DBBA5' },
         muted: '#6B6357',
       },
       fontFamily: {
