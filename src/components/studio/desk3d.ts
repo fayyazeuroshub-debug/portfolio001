@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -167,7 +168,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   };
   const outline05 = outlineMat(0.32);
 
-  const register = (mesh: THREE.Mesh, mats: Mats, o: { shadow?: boolean; edges?: number | false; outline?: boolean } = {}) => {
+  const register = (mesh: THREE.Mesh, mats: Mats, o: { shadow?: boolean; edges?: number | false; outline?: boolean; edgeGeo?: THREE.BufferGeometry } = {}) => {
     mesh.userData.mats = mats;
     all.push({ mesh, mats });
     if (o.shadow !== false) {
@@ -175,7 +176,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       mesh.receiveShadow = true;
     }
     if (o.edges !== false) {
-      const eg = new THREE.EdgesGeometry(mesh.geometry, o.edges ?? 1);
+      const eg = new THREE.EdgesGeometry(o.edgeGeo ?? mesh.geometry, o.edges ?? 1);
       const lg = new LineSegmentsGeometry().fromEdgesGeometry(eg);
       eg.dispose();
       const l = new LineSegments2(lg, inkLine);
@@ -195,9 +196,15 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   };
 
   /** A box in desk coordinates, as a mesh centred in its parent group's space (parent origin = `origin`). */
-  const box = (b: Box, color: string, o: { origin?: THREE.Vector3; topColor?: string; rough?: number; metal?: number } = {}) => {
+  /** Boxes have softly rounded edges (radius `r`, capped by their thinnest side). The ink edges in the
+   *  drawing come from a sharp box of the same size, so the line look stays crisp. */
+  const box = (b: Box, color: string, o: { origin?: THREE.Vector3; topColor?: string; rough?: number; metal?: number; r?: number } = {}) => {
     const [x0, x1, y0, y1, z0, z1] = b;
-    const geo = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0);
+    const sx = x1 - x0, sy = z1 - z0, sz = y1 - y0;
+    const r = Math.min(o.r ?? 0.45, Math.min(sx, sy, sz) * 0.3);
+    const round = r > 0.04;
+    const geo = round ? new RoundedBoxGeometry(sx, sy, sz, 2, r) : new THREE.BoxGeometry(sx, sy, sz);
+    const edgeGeo = round ? new THREE.BoxGeometry(sx, sy, sz) : undefined;
     const render = o.topColor
       ? // Box face order: +X, -X, +Y (top), -Y, +Z, -Z.
         [0, 1, 2, 3, 4, 5].map((i) => lit(i === 2 ? o.topColor! : color, o))
@@ -206,7 +213,8 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     const c = W((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     if (o.origin) c.sub(o.origin);
     m.position.copy(c);
-    register(m, { line: paperBasic(), render: Array.isArray(render) ? (render as unknown as THREE.Material) : render });
+    register(m, { line: paperBasic(), render: Array.isArray(render) ? (render as unknown as THREE.Material) : render }, { edgeGeo });
+    edgeGeo?.dispose();
     m.userData.multi = Array.isArray(render) ? render : null;
     return m;
   };
@@ -421,6 +429,19 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       }
       mapCards.push(list);
     });
+    // Brushed aluminium frame, a marker tray with two markers, and floor feet on the stand.
+    const alu = { origin: o, rough: 0.32, metal: 0.65, r: 0.5 };
+    const ALU = '#b9bcbf';
+    map.group.add(box([104, 178, -13.2, -11.8, 136.3, 138.2], ALU, alu));
+    map.group.add(box([104, 178, -13.2, -11.8, 83.8, 85.7], ALU, alu));
+    map.group.add(box([104, 105.7, -13.2, -11.8, 85.7, 136.3], ALU, alu));
+    map.group.add(box([176.3, 178, -13.2, -11.8, 85.7, 136.3], ALU, alu));
+    map.group.add(box([112, 170, -11.8, -8.6, 83.6, 84.8], ALU, alu));
+    map.group.add(box([112, 170, -9.2, -8.4, 84.8, 86.2], ALU, { ...alu, r: 0.3 }));
+    map.group.add(rod([120, -10.3, 85.6], [129, -10.3, 85.6], 0.55, OXIDE, o));
+    map.group.add(rod([131, -10.1, 85.6], [139.5, -10.1, 85.6], 0.55, INK, o));
+    map.group.add(box([108.5, 113.5, -23, -9, 0, 2.2], STEEL, { origin: o, rough: 0.45, metal: 0.4, r: 0.8 }));
+    map.group.add(box([168.5, 173.5, -23, -9, 0, 2.2], STEEL, { origin: o, rough: 0.45, metal: 0.4, r: 0.8 }));
   }
   const mapDecal = map.group.children.find((c) => c.userData.decal);
 
@@ -428,13 +449,20 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   const desk = object('desk', W(80, 40, 36));
   {
     const o = desk.group.position;
-    const steel = { origin: o, rough: 0.45, metal: 0.45 };
-    desk.group.add(box([152, 156, 4, 8, 0, 72], STEEL, steel));
-    desk.group.add(box([152, 156, 8, 72, 3, 6], STEEL, steel));
-    desk.group.add(box([152, 156, 72, 76, 0, 72], STEEL, steel));
+    const steel = { origin: o, rough: 0.4, metal: 0.5, r: 0.9 };
+    // Right: a steel frame of two posts on a floor rail, braced under the top.
+    desk.group.add(box([152, 156, 4, 8, 1.5, 72], STEEL, steel));
+    desk.group.add(box([152, 156, 72, 76, 1.5, 72], STEEL, steel));
+    desk.group.add(box([151, 157, 1, 79, 0, 2.2], STEEL, steel));
+    desk.group.add(box([152.5, 155.5, 8, 72, 66, 69.5], STEEL, steel));
+    // Plinth and the oak drawer pedestal.
     desk.group.add(box([7, 45, 8, 73, 0, 4], STEEL, steel));
-    desk.group.add(box([4, 48, 6, 76, 4, 72], OAK, { origin: o, rough: 0.7 }));
-    desk.group.add(box([0, 160, 0, 80, 72, 76], STONE, { origin: o, rough: 0.55 }));
+    desk.group.add(box([4, 48, 6, 76, 4, 72], OAK, { origin: o, rough: 0.7, r: 1 }));
+    // Modesty panel at the back, between the pedestal and the frame.
+    desk.group.add(box([48, 152, 3, 4.5, 34, 71.5], OAK, { origin: o, rough: 0.72, r: 0.5 }));
+    // Travertine top with a softened edge, and a cable grommet behind the monitor.
+    desk.group.add(box([0, 160, 0, 80, 72, 76], STONE, { origin: o, rough: 0.55, r: 1.1 }));
+    desk.group.add(cyl(84, 5.5, 75.9, 0.3, 2.2, STEEL, { origin: o, rough: 0.4, metal: 0.5 }));
   }
   // Dark openings in the pedestal behind pulled-out drawers.
   const holes = ([[42, 68], [8, 38]] as const).map(([z0, z1]) => {
@@ -450,7 +478,8 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   const drawerObj = (id: 'drawer-top' | 'drawer-bottom', z0: number, z1: number, label: string) => {
     const ob = object(id, W(26, 77, (z0 + z1) / 2));
     const o = ob.group.position;
-    ob.group.add(box([7, 45, 76, 77.5, z0, z1], OAK_LIGHT, { origin: o, rough: 0.65 }));
+    const front = box([7, 45, 76, 77.5, z0, z1], OAK_LIGHT, { origin: o, rough: 0.65, r: 0.7 });
+    ob.group.add(front);
     // Tray (hidden inside the pedestal when closed).
     const tray = new THREE.Group();
     ob.group.add(tray);
@@ -458,27 +487,30 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     tray.add(box([9, 10, 42, 76, z0 + 2, z1 - 6], '#b39468', { origin: o }));
     tray.add(box([42, 43, 42, 76, z0 + 2, z1 - 6], '#b39468', { origin: o }));
     tray.add(box([9, 43, 42, 43, z0 + 2, z1 - 6], '#b39468', { origin: o }));
-    // Handle and label.
-    ob.group.add(box([20, 32, 77.5, 79, z1 - 5.6, z1 - 4.4], STEEL, { origin: o, rough: 0.35, metal: 0.6 }));
-    ob.group.add(
-      decal('front', [22, 77.5, z1 - 8.5], 8, 4, (g) => {
-        g.fillStyle = SHEET;
-        g.fillRect(0, 0, 8, 4);
-        g.strokeStyle = INK;
-        g.lineWidth = 0.15;
-        g.strokeRect(0.1, 0.1, 7.8, 3.8);
-        g.fillStyle = INK;
-        g.font = `2.3px ${MONO()}`;
-        g.textAlign = 'center';
-        g.fillText(label, 4, 2.9);
-      }, o).mesh,
-    );
+    // A recessed panel, a bar handle on two standoffs, and a label.
+    const panel = box([9.5, 42.5, 77.5, 77.9, z0 + 2, z1 - 2], OAK, { origin: o, rough: 0.7, r: 0.15 });
+    ob.group.add(panel);
+    const metal = { origin: o, rough: 0.3, metal: 0.7, r: 0.45 };
+    const handle = box([19, 33, 79.2, 80.4, z1 - 5.8, z1 - 4.4], STEEL, metal);
+    ob.group.add(handle, box([20, 21.2, 77.9, 79.4, z1 - 5.6, z1 - 4.6], STEEL, metal), box([30.8, 32, 77.9, 79.4, z1 - 5.6, z1 - 4.6], STEEL, metal));
+    const tag = decal('front', [22, 77.9, z1 - 8.5], 8, 4, (g) => {
+      g.fillStyle = SHEET;
+      g.fillRect(0, 0, 8, 4);
+      g.strokeStyle = INK;
+      g.lineWidth = 0.15;
+      g.strokeRect(0.1, 0.1, 7.8, 3.8);
+      g.fillStyle = INK;
+      g.font = `2.3px ${MONO()}`;
+      g.textAlign = 'center';
+      g.fillText(label, 4, 2.9);
+    }, o).mesh;
+    ob.group.add(tag);
+    // The clickable outline is the front only (the tray stays inside the pedestal).
+    ob.hit = [front, panel, handle, tag];
     return { ob, tray };
   };
   const dTop = drawerObj('drawer-top', 42, 68, 'CV');
   const dBot = drawerObj('drawer-bottom', 8, 38, 'CASES');
-  ob0(dTop.ob).hit = [dTop.ob.group.children[0], dTop.ob.group.children[2], dTop.ob.group.children[3]];
-  ob0(dBot.ob).hit = [dBot.ob.group.children[0], dBot.ob.group.children[2], dBot.ob.group.children[3]];
   // What is inside: the CV folder (top), the case files (bottom). They ride with their drawer.
   const cvObj = object('cv', W(26, 60, 70), { shown: () => st.openTop > 0.55 });
   {
@@ -520,24 +552,25 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       [[10, 32, 13, 29, 80, 83], STEEL],
       [[9, 31, 14, 28, 83, 87], '#b9ab95'],
     ];
+    const PAGES = '#f3efe6';
     specs.forEach(([b, c], i) => {
       const g = new THREE.Group();
       g.userData.part = String(i);
       books.group.add(g);
+      // Each book: a back board, a rounded spine on the left, a page block set in from the boards, a cover.
+      const [x0, x1, y0, y1, z0, z1] = b;
+      g.add(box([x0, x1, y0, y1, z0, z0 + 0.55], c, { origin: o, r: 0.25 }));
+      g.add(box([x0, x0 + 1, y0, y1, z0, z1], c, { origin: o, r: 0.45 }));
+      g.add(box([x0 + 0.7, x1 - 0.5, y0 + 0.45, y1 - 0.45, z0 + 0.5, z1 - 0.5], PAGES, { origin: o, rough: 0.95, r: 0.15 }));
       if (i < 2) {
-        const m = box(b, c, { origin: o, topColor: '#f3efe6' });
-        m.userData.part = String(i);
-        g.add(m);
+        g.add(box([x0, x1, y0, y1, z1 - 0.55, z1], c, { origin: o, r: 0.25 }));
       } else {
-        // The top book: pages and a cover hinged on its left (x0) edge.
-        const pages = box([b[0] + 0.4, b[1], b[2] + 0.4, b[3] - 0.4, b[4], b[5] - 0.6], '#f3efe6', { origin: o });
-        pages.userData.part = String(i);
-        g.add(pages);
+        // The top book's cover is hinged on its spine (x0) edge.
         const hinge = new THREE.Group();
         hinge.position.copy(W(b[0], (b[2] + b[3]) / 2, b[5] - 0.3).sub(o));
         g.add(hinge);
         const c0 = W(b[0], (b[2] + b[3]) / 2, b[5] - 0.3);
-        const cv = box([b[0], b[1], b[2], b[3], b[5] - 0.6, b[5]], c, { origin: c0 });
+        const cv = box([b[0], b[1], b[2], b[3], b[5] - 0.6, b[5]], c, { origin: c0, r: 0.25 });
         cv.userData.part = String(i);
         hinge.add(cv);
         hinge.add(
@@ -560,7 +593,29 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   let calHover = -1;
   const calDecal = (() => {
     const o = calendar.group.position;
-    calendar.group.add(box([18, 36, 52, 57, 76, 93], SHEET, { origin: o, rough: 0.9 }));
+    // A tent calendar: a base plate, a front leaf leaning back, a back leaf, wire rings over the top.
+    calendar.group.add(box([17.4, 36.6, 50.6, 58.4, 76, 76.8], '#e7e0d3', { origin: o, rough: 0.85, r: 0.35 }));
+    const frontPivot = W(27, 57, 76.4);
+    const leaf = new THREE.Group();
+    leaf.position.copy(frontPivot).sub(o);
+    leaf.rotation.x = -0.15;
+    calendar.group.add(leaf);
+    leaf.add(box([18, 36, 56.4, 57, 76.4, 93.2], SHEET, { origin: frontPivot, rough: 0.9, r: 0.2 }));
+    const backPivot = W(27, 51.2, 76.4);
+    const back = new THREE.Group();
+    back.position.copy(backPivot).sub(o);
+    back.rotation.x = 0.2;
+    calendar.group.add(back);
+    back.add(box([18, 36, 50.9, 51.5, 76.4, 92.4], '#d9d1c2', { origin: backPivot, rough: 0.85, r: 0.2 }));
+    const ringGeo = new THREE.TorusGeometry(0.62, 0.11, 6, 16);
+    disposables.push(ringGeo);
+    for (let i = 0; i < 7; i++) {
+      const ring = new THREE.Mesh(ringGeo, lit(STEEL, { rough: 0.3, metal: 0.7 }));
+      ring.rotation.y = Math.PI / 2;
+      ring.position.copy(W(19.6 + i * 2.47, 56.7, 93.2).sub(frontPivot));
+      ring.castShadow = true;
+      leaf.add(ring);
+    }
     const d = decal('front', [18.3, 57, 92.7], 17.4, 16.4, (g) => {
       g.fillStyle = INK;
       g.font = `600 1.8px ${MONO()}`;
@@ -589,8 +644,8 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
         g.fillText(String(day), x + 0.98, y + 1.35);
         g.textAlign = 'left';
       }
-    }, o, 40);
-    calendar.group.add(d.mesh);
+    }, frontPivot, 40);
+    leaf.add(d.mesh);
     d.mesh.userData.calendar = true;
     return d;
   })();
@@ -662,13 +717,21 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     screenTex.needsUpdate = true;
   }
 
-  // Monitor: stand and panel; the screen shows the printed screen above.
+  // Monitor: a rounded foot, a neck into a back housing, a slim panel with a power light on its chin.
   const monitor = object('monitor', W(70, 18, 109));
+  let led: THREE.Mesh;
   {
     const o = monitor.group.position;
-    monitor.group.add(box([60, 80, 10, 24, 76, 77.5], STEEL, { origin: o, rough: 0.4, metal: 0.5 }));
-    monitor.group.add(box([68, 72, 13, 16, 77.5, 94], STEEL, { origin: o, rough: 0.4, metal: 0.5 }));
-    monitor.group.add(box([38, 102, 16, 20, 90, 128], '#24272b', { origin: o, rough: 0.35, metal: 0.2 }));
+    const metal = { origin: o, rough: 0.35, metal: 0.55 };
+    monitor.group.add(box([59, 81, 9, 25, 76, 77.4], STEEL, { ...metal, r: 0.65 }));
+    monitor.group.add(box([67.5, 72.5, 12.6, 15.6, 77.2, 100], STEEL, { ...metal, r: 1 }));
+    monitor.group.add(box([46, 94, 13.4, 16.4, 94, 124], '#2b2e33', { origin: o, rough: 0.45, metal: 0.25, r: 1.4 }));
+    monitor.group.add(box([38, 102, 16, 20, 90, 128], '#24272b', { origin: o, rough: 0.3, metal: 0.2, r: 1.2 }));
+    led = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), new THREE.MeshStandardMaterial({ color: '#8dbba5', emissive: '#8dbba5', emissiveIntensity: 0, roughness: 0.4 }));
+    led.position.copy(W(98.4, 20.1, 91).sub(o));
+    led.raycast = () => {};
+    monitor.group.add(led);
+    disposables.push(led.geometry, led.material as THREE.Material);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(60, 34), new THREE.MeshBasicMaterial({ map: screenTex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     scr.position.copy(W(70, 20.05, 109).sub(o));
     scr.userData.screen = true;
@@ -676,16 +739,26 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     disposables.push(scr.geometry, scr.material as THREE.Material);
   }
 
-  // Card stand.
+  // Card holder: a steel block with a slot; the cards lean back in it and the front card rises on hover.
   const card = object('card', W(118, 22, 80.5));
+  const cardFront = new THREE.Group();
+  const cardUp = new Damp(0, 10);
   {
     const o = card.group.position;
-    card.group.add(box([112, 124, 20, 24, 76, 85], SHEET, { origin: o, rough: 0.9 }));
-    card.group.add(
-      decal('front', [112.5, 24, 84.5], 11, 8, (g) => {
-        g.strokeStyle = INK;
+    card.group.add(box([110.5, 125.5, 18.5, 25.5, 76, 78.8], STEEL, { origin: o, rough: 0.35, metal: 0.55, r: 0.9 }));
+    const pivot = W(118, 22.4, 78.2);
+    const stack = new THREE.Group();
+    stack.position.copy(pivot).sub(o);
+    stack.rotation.x = -0.2;
+    card.group.add(stack);
+    stack.add(box([112.2, 123.8, 21.1, 21.4, 78, 85.2], '#ece7de', { origin: pivot, rough: 0.9 }));
+    stack.add(box([112.1, 123.9, 21.6, 21.9, 78, 85.3], '#f1ede5', { origin: pivot, rough: 0.9 }));
+    stack.add(cardFront);
+    cardFront.add(box([112, 124, 22.1, 22.45, 78, 85.4], SHEET, { origin: pivot, rough: 0.9 }));
+    cardFront.add(
+      decal('front', [112.5, 22.45, 85], 11, 6.6, (g) => {
         g.lineCap = 'round';
-        [[1, 2.2, 7.5, 0.5], [1, 4.2, 9.5, 0.25], [1, 6.2, 5.5, 0.25]].forEach(([x, y, x2, w], i) => {
+        [[1, 1.8, 7.5, 0.5], [1, 3.5, 9.5, 0.25], [1, 5.1, 5.5, 0.25]].forEach(([x, y, x2, w], i) => {
           g.strokeStyle = i === 2 ? OXIDE : INK;
           g.lineWidth = w;
           g.beginPath();
@@ -693,26 +766,30 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
           g.lineTo(x2, y);
           g.stroke();
         });
-      }, o).mesh,
+      }, pivot).mesh,
     );
   }
 
-  // Keyboard: a base with individual keys that press down.
+  // Keyboard: a low rounded case, a darker plate, and sculpted keycaps that press down one by one.
   const keyboard = object('keyboard', W(73, 48, 77));
   const keys = new Map<string, { mesh: THREE.Mesh; d: Damp; held: boolean; until: number }>();
   {
     const o = keyboard.group.position;
-    keyboard.group.add(box([50, 96, 42, 54, 76, 77.4], '#d9d4cb', { origin: o, rough: 0.6 }));
+    keyboard.group.add(box([49.4, 96.6, 41.4, 55, 76, 77.3], '#d9d4cb', { origin: o, rough: 0.55, r: 0.8 }));
+    keyboard.group.add(box([50.4, 95.6, 42.1, 54.3, 77.25, 77.45], '#bdb6aa', { origin: o, rough: 0.7, r: 0.06 }));
     const kw = 3.3, kd = 2.05, gap = 0.32;
-    const capGeo = new THREE.BoxGeometry(kw, 1.1, kd);
-    disposables.push(capGeo);
+    const capGeo = new RoundedBoxGeometry(kw, 1.1, kd, 2, 0.34);
+    const capEdge = new THREE.BoxGeometry(kw, 1.1, kd);
+    disposables.push(capGeo, capEdge);
     const addKey = (label: string, x: number, y: number, w = kw) => {
-      const geo = w === kw ? capGeo : new THREE.BoxGeometry(w, 1.1, kd);
-      const m = new THREE.Mesh(geo, lit('#f1eee8', { rough: 0.55 }));
+      const geo = w === kw ? capGeo : new RoundedBoxGeometry(w, 1.1, kd, 2, 0.34);
+      const edge = w === kw ? capEdge : new THREE.BoxGeometry(w, 1.1, kd);
+      const m = new THREE.Mesh(geo, lit('#f1eee8', { rough: 0.5 }));
       m.position.copy(W(x + w / 2, y + kd / 2, 77.95).sub(o));
       m.userData.part = label;
       m.userData.rest = m.position.y;
-      register(m, { line: paperBasic(), render: m.material as THREE.Material }, { shadow: false });
+      register(m, { line: paperBasic(), render: m.material as THREE.Material }, { shadow: false, edgeGeo: edge });
+      if (w !== kw) edge.dispose();
       keyboard.group.add(m);
       keys.set(label, { mesh: m, d: new Damp(0, 30), held: false, until: 0 });
     };
@@ -723,12 +800,84 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     addKey('Space', 60, 42.6 + 4 * (kd + gap), 22);
   }
 
-  // Notebook with an oxide ribbon; it opens a little when its notes are open.
+  // Notebook: a top-bound spiral pad. Opened, its cover swings up and the pages turn over one by one
+  // to the page of notes underneath.
   const notebook = object('notebook', W(115, 50, 77));
+  const nbOpen = new Damp(0, 3.2);
+  let nbCover: THREE.Group;
+  const nbPages: THREE.Group[] = [];
+  /** Page prints (first page, then the loose pages bottom to top). A print shows only once the sheet above it
+   *  has turned, otherwise its depth offset would let it show through that sheet. */
+  const nbPrint: THREE.Mesh[] = [];
   {
     const o = notebook.group.position;
-    notebook.group.add(box([104, 126, 40, 60, 76, 78], '#24272b', { origin: o, rough: 0.6 }));
-    notebook.group.add(box([120.4, 121.6, 40, 61.5, 78, 78.2], OXIDE, { origin: o }));
+    const notes = (n: number) => (g: CanvasRenderingContext2D) => {
+      g.fillStyle = SHEET;
+      g.fillRect(0, 0, 19, 16);
+      g.strokeStyle = 'rgba(31,90,67,0.28)';
+      g.lineWidth = 0.08;
+      for (let y = 3.2; y < 16; y += 1.25) {
+        g.beginPath();
+        g.moveTo(0.6, y);
+        g.lineTo(18.4, y);
+        g.stroke();
+      }
+      g.fillStyle = OXIDE;
+      g.font = `600 1.2px ${MONO()}`;
+      g.fillText(`NOTES · ${String(n).padStart(2, '0')}`, 0.9, 2.2);
+      // Handwriting: loose strokes, not text.
+      g.strokeStyle = 'rgba(27,29,26,0.72)';
+      g.lineWidth = 0.13;
+      g.lineCap = 'round';
+      const rows = [14, 11, 16, 9, 13, 7, 12, 10];
+      rows.forEach((len, r) => {
+        const y = 4.25 + r * 1.25 - 0.32;
+        g.beginPath();
+        for (let x = 1; x < 1 + len * ((n * 7 + r * 3) % 5 === 0 ? 0.6 : 1); x += 0.35) {
+          const yy = y + Math.sin(x * 2.3 + r + n) * 0.18;
+          if (x === 1) g.moveTo(x, yy);
+          else g.lineTo(x, yy);
+        }
+        g.stroke();
+      });
+    };
+    notebook.group.add(box([104, 126, 40.5, 60, 76, 76.6], '#24272b', { origin: o, r: 0.25 }));
+    notebook.group.add(box([104.6, 125.4, 41, 59.5, 76.6, 77.7], '#f3efe6', { origin: o, rough: 0.95, r: 0.1 }));
+    const firstPage = decal('top', [105.6, 42.6, 77.7], 19, 16, notes(1), o, 24).mesh;
+    notebook.group.add(firstPage);
+    nbPrint.push(firstPage);
+    // Loose pages, hinged at the spiral; the top one turns first.
+    const hinge = W(115, 41, 77.8);
+    for (let i = 0; i < 3; i++) {
+      const pg = new THREE.Group();
+      pg.position.copy(hinge).sub(o);
+      notebook.group.add(pg);
+      const z = 77.72 + i * 0.07;
+      pg.add(box([104.6, 125.4, 41, 59.5, z, z + 0.05], SHEET, { origin: hinge, rough: 0.95 }));
+      const print = decal('top', [105.6, 42.6, z + 0.05], 19, 16, notes(4 - i), hinge, 24).mesh;
+      pg.add(print);
+      nbPages.push(pg);
+      nbPrint.push(print);
+    }
+    // Hard cover with an elastic band and a ribbon.
+    nbCover = new THREE.Group();
+    const cHinge = W(115, 40.5, 78.1);
+    nbCover.position.copy(cHinge).sub(o);
+    notebook.group.add(nbCover);
+    nbCover.add(box([104, 126, 40.5, 60, 77.95, 78.55], '#24272b', { origin: cHinge, rough: 0.55, r: 0.25 }));
+    nbCover.add(box([120.6, 121.7, 40.4, 60.15, 78.5, 78.7], OXIDE, { origin: cHinge, rough: 0.6 }));
+    // Spiral wire along the top edge.
+    const coil = new THREE.TorusGeometry(0.78, 0.13, 6, 16);
+    disposables.push(coil);
+    for (let i = 0; i < 13; i++) {
+      const ring = new THREE.Mesh(coil, lit('#9a9ea3', { rough: 0.3, metal: 0.75 }));
+      ring.rotation.y = Math.PI / 2;
+      ring.position.copy(W(105.6 + i * 1.57, 41, 77.75).sub(o));
+      ring.castShadow = true;
+      ring.raycast = () => {};
+      notebook.group.add(ring);
+    }
+    notebook.hit = [notebook.group.children[0], notebook.group.children[1], nbCover];
   }
 
   // Proposal folio: a cover hinged at the back edge over a printed sheet (the process).
@@ -767,8 +916,22 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   const steam: THREE.Mesh[] = [];
   {
     const o = mug.group.position;
-    mug.group.add(cyl(140, 56, 76, 10, 4, '#f1ede5', { origin: o, rough: 0.5 }));
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.6, 8, 18, Math.PI), lit('#f1ede5', { rough: 0.5 }));
+    // A turned ceramic body: foot ring, slightly flared wall, rolled lip, hollow inside.
+    const profile = [
+      [0, 0], [3.55, 0], [3.85, 0.15], [3.95, 0.55], [4.05, 5], [4.15, 9.6], [4.05, 10], [3.75, 10], [3.62, 9.6], [3.5, 1.3], [0, 1.3],
+    ].map(([r, h]) => new THREE.Vector2(r, h));
+    const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), lit('#f1ede5', { rough: 0.38 }));
+    (body.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+    body.position.copy(W(140, 56, 76).sub(o));
+    register(body, { line: paperBasic(), render: body.material as THREE.Material }, { edges: 40, outline: true });
+    mug.group.add(body);
+    const coffee = new THREE.Mesh(new THREE.CircleGeometry(3.6, 32), lit('#3a2a20', { rough: 0.2 }));
+    coffee.rotation.x = -Math.PI / 2;
+    coffee.position.copy(W(140, 56, 84.4).sub(o));
+    coffee.userData.mats = { line: null, render: coffee.material };
+    all.push({ mesh: coffee, mats: coffee.userData.mats });
+    mug.group.add(coffee);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.62, 10, 22, Math.PI), lit('#f1ede5', { rough: 0.38 }));
     handle.position.copy(W(144, 56, 81).sub(o));
     handle.rotation.z = -Math.PI / 2;
     register(handle, { line: paperBasic(), render: handle.material as THREE.Material }, { edges: false, outline: true });
@@ -795,6 +958,14 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     papers.group.add(box([127, 149, 27, 45, 76, 76.6], '#efeae1', { origin: o, rough: 0.95 }));
     papers.group.add(topSheet);
     topSheet.add(box([130, 152, 30, 48, 76.6, 77.2], SHEET, { origin: o, rough: 0.95 }));
+    // A steel paper clip on the top edge.
+    const clip = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 6, 24), lit('#a7abaf', { rough: 0.25, metal: 0.8 }));
+    clip.scale.set(1, 2.3, 1);
+    clip.rotation.x = -Math.PI / 2;
+    clip.position.copy(W(134, 31.6, 77.35).sub(o));
+    clip.raycast = () => {};
+    disposables.push(clip.geometry);
+    topSheet.add(clip);
     topSheet.add(
       decal('top', [130, 30, 77.2], 22, 18, (g) => {
         g.fillStyle = OXIDE;
@@ -869,16 +1040,35 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 12), new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: '#ffd9a3', emissiveIntensity: 0 }));
   const glow = new THREE.Mesh(new THREE.ConeGeometry(30, 38, 36, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd9a3', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   const coneLines: LineSegments2[] = [];
+  let lampSwitch: THREE.Mesh | null = null;
   {
     const o = lamp.group.position;
-    lamp.group.add(cyl(146, 14, 76, 2.2, 6.5, STEEL, { origin: o, rough: 0.4, metal: 0.5 }));
+    const hit: THREE.Object3D[] = [];
+    const add = (m: THREE.Object3D) => {
+      lamp.group.add(m);
+      hit.push(m);
+      return m;
+    };
+    // A weighted base in two steps, with a round switch that glows while the lamp is on.
+    add(cyl(146, 14, 76, 1.6, 6.8, STEEL, { origin: o, rough: 0.35, metal: 0.55, r2: 6.4, seg: 40 }));
+    add(cyl(146, 14, 77.6, 1.4, 3.4, STEEL, { origin: o, rough: 0.35, metal: 0.55, r2: 2.6 }));
+    lampSwitch = add(cyl(150.6, 9.8, 77.5, 0.7, 1.05, '#d8d2c6', { origin: o, rough: 0.5 })) as THREE.Mesh;
     const arm: [number, number, number][] = [
       [146, 14, 78],
       [146, 14, 110],
       [130, 24, 124],
       [120, 31, 117],
     ];
-    for (let i = 0; i < arm.length - 1; i++) lamp.group.add(rod(arm[i], arm[i + 1], 1.1, STEEL, o));
+    for (let i = 0; i < arm.length - 1; i++) add(rod(arm[i], arm[i + 1], 1.1, STEEL, o));
+    // Ball joints at the elbow and the head.
+    const jointGeo = new THREE.SphereGeometry(1.9, 18, 12);
+    disposables.push(jointGeo);
+    [arm[1], arm[2]].forEach((p) => {
+      const j = new THREE.Mesh(jointGeo, lit(STEEL, { rough: 0.3, metal: 0.6 }));
+      j.position.copy(W(...p).sub(o));
+      register(j, { line: new THREE.MeshBasicMaterial({ color: INK }), render: j.material as THREE.Material }, { edges: false });
+      add(j);
+    });
     // Shade: an open cone around the bulb, aimed at the desk in front of the lamp.
     const head = new THREE.Group();
     head.position.copy(W(118, 31, 113).sub(o));
@@ -889,6 +1079,16 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     (shade.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
     register(shade, { line: paperBasic(), render: shade.material as THREE.Material }, { edges: 30, outline: true });
     head.add(shade);
+    // A rolled rim on the open end and a cap at the back of the shade.
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.38, 8, 40), lit(STEEL, { rough: 0.3, metal: 0.6 }));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(0, -4.5, 0);
+    register(rim, { line: new THREE.MeshBasicMaterial({ color: INK }), render: rim.material as THREE.Material }, { edges: false });
+    head.add(rim);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(3.05, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lit(STEEL, { rough: 0.35, metal: 0.5 }));
+    cap.position.set(0, 4.5, 0);
+    register(cap, { line: paperBasic(), render: cap.material as THREE.Material }, { edges: false, outline: true });
+    head.add(cap);
     bulb.position.set(0, -2.2, 0);
     head.add(bulb);
     bulb.userData.mats = { line: paperBasic(), render: bulb.material };
@@ -917,7 +1117,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     cl.userData.lamp = true;
     scene.add(cl);
     coneLines.push(cl);
-    lamp.hit = [lamp.group.children[0], lamp.group.children[1], lamp.group.children[2], lamp.group.children[3], shade];
+    lamp.hit = [...hit, shade];
   }
 
   /* ---------- mode ---------- */
@@ -1069,6 +1269,39 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     if (sheetOut.step(dt, instant)) more = true;
     topSheet.position.set(-sheetOut.v * 4, sheetOut.v * 2.4, sheetOut.v * 9);
     topSheet.rotation.y = sheetOut.v * 0.12;
+
+    // Notebook: the cover swings up over the spiral, then the loose pages turn over one after another.
+    nbOpen.t = st.open === 'notebook' ? 1 : st.hover === 'notebook' ? 0.08 : 0;
+    if (nbOpen.step(dt, instant)) more = true;
+    const nv = nbOpen.v;
+    const ease = (x: number) => {
+      const k = Math.min(1, Math.max(0, x));
+      return k * k * (3 - 2 * k);
+    };
+    nbCover.rotation.x = -ease(nv / 0.4) * 1.95;
+    nbPages.forEach((p, i) => {
+      // The top page (last added) turns first; each settles a little in front of the one before.
+      const order = nbPages.length - 1 - i;
+      p.rotation.x = -ease((nv - 0.3 - order * 0.16) / 0.3) * (1.9 - order * 0.06);
+    });
+    const above = [...nbPages, nbCover];
+    nbPrint.forEach((m, k) => (m.visible = above[k].rotation.x < -0.25));
+
+    // Card holder: the front card rises out of the stack on hover.
+    cardUp.t = st.hover === 'card' ? 1 : 0;
+    if (cardUp.step(dt, instant)) more = true;
+    cardFront.position.y = cardUp.v * 1.8;
+
+    // Monitor power light follows the power-on; the lamp switch glows while the lamp is on.
+    (led.material as THREE.MeshStandardMaterial).emissiveIntensity = mode === 'render' ? 0.3 + powerNow * 1.4 : 0;
+    if (lampSwitch) {
+      const m = lampSwitch.material as THREE.MeshStandardMaterial;
+      if (m.emissive) {
+        m.emissive.set('#ffcf8a');
+        m.emissiveIntensity = st.lamp * 0.9;
+      }
+      lampSwitch.position.y = (lampSwitch.userData.restY ??= lampSwitch.position.y) - st.lamp * 0.25;
+    }
 
     // Lead map: cards of the hovered stage lift out of the board.
     const col = st.hover === 'map' && st.part != null ? +st.part : -1;
@@ -1245,6 +1478,8 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
 
   /* ---------- snapshot of the colour render, for the mosaic ---------- */
   function snapshot(): HTMLCanvasElement | null {
+    // A hidden or collapsed host has a 0-size canvas, which can't be copied.
+    if (!canvas.width || !canvas.height) return null;
     const prev = mode;
     const prevIntro = st.intro;
     mode = 'render';
