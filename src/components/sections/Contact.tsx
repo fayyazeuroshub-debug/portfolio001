@@ -16,7 +16,7 @@ export function Contact() {
               Let’s build your <span className="italic text-gold-light">pipeline.</span>
             </>
           }
-          intro={profile.availability + '. Based in Rawalpindi, working with clients across time zones.'}
+          intro={profile.availability + '. Based in Pakistan, working with clients across time zones.'}
         />
         <div className="grid gap-10 md:grid-cols-12">
           <div className="glass p-6 md:col-span-7 md:p-8">

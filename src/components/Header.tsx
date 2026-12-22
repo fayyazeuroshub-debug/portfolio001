@@ -5,7 +5,7 @@ import { profile } from '@/data/profile';
 import { NAV } from '@/data/nav';
 
 
-function useKarachiTime() {
+function usePakistanTime() {
   const [t, setT] = useState('');
   useEffect(() => {
     const f = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: profile.timezone });
@@ -22,7 +22,7 @@ export function Header() {
   const [dark, setDark] = useState(false);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const time = useKarachiTime();
+  const time = usePakistanTime();
 
   useEffect(() => {
     const secs = NAV.map((n) => document.getElementById(n.id)).filter(Boolean) as HTMLElement[];
@@ -80,8 +80,8 @@ export function Header() {
           </ul>
         </nav>
         <div className="flex items-center gap-3">
-          <span className="eyebrow hidden opacity-60 md:inline" title="Local time in Rawalpindi">
-            RWP {time}
+          <span className="eyebrow hidden opacity-60 md:inline" title="Local time in Pakistan">
+            PKT {time}
           </span>
           <a href="#contact" className={`btn hidden sm:inline-flex ${dark ? 'bg-gold text-ink hover:bg-gold-light' : 'bg-ink text-paper hover:bg-walnut'}`}>
             Let’s talk

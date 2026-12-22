@@ -7,7 +7,7 @@ export const profile = {
   name: 'Muhammad Fayyaz',
   title: 'AI Researcher | Business Development Executive',
   positioning: ['Upwork Operations', 'Business Development', 'Client Acquisition', 'AI Research', 'Digital Growth'],
-  location: 'Rawalpindi, Pakistan',
+  location: 'Pakistan',
   timezone: 'Asia/Karachi',
   email: 'muhammadffayyaz@gmail.com',
   phone: '+92 310 8801562',
@@ -80,7 +80,7 @@ export const roles: Role[] = [
 
 export const education = {
   degree: 'Bachelor of Science (BS) in Computer Science',
-  school: 'Fauji Foundation University, Rawalpindi Campus (FURC)',
+  school: 'Fauji Foundation University (FURC)',
   period: '2012 – 2016',
   /** Shown on the site (no city). */
   schoolShort: 'Fauji Foundation University (FURC)',

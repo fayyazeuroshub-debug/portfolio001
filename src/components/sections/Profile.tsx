@@ -33,7 +33,7 @@ export function Profile() {
               </div>
               <figcaption className="eyebrow mt-3 flex justify-between text-muted">
                 <span>Fig. 02 — Muhammad Fayyaz</span>
-                <span>Rawalpindi</span>
+                <span>Pakistan</span>
               </figcaption>
             </figure>
           </Reveal>
