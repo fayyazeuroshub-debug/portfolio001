@@ -306,13 +306,13 @@ body:has(.mf-loader.is-run:not(.is-done)) .hero-rise { animation-play-state: pau
   .fine-grid--7 { --n: 28; }
 }
 
-/* Monogram: on hover or focus the fold is shaded in and the green F opens out of it. */
+/* Monogram: on hover or focus the engraved panels are drawn in and the green F opens out of it. */
 a:hover .mf-mono-fold,
 a:focus-visible .mf-mono-fold { animation: mf-fold 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
 a:hover .mf-mono-f,
 a:focus-visible .mf-mono-f { animation: mf-open 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes mf-fold { from { opacity: 0.15; } to { opacity: 0.6; } }
-@keyframes mf-open { from { clip-path: inset(0 73% 0 0); } to { clip-path: inset(0); } }
+@keyframes mf-fold { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes mf-open { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @media (prefers-reduced-motion: reduce) {
   a:hover .mf-mono-fold, a:focus-visible .mf-mono-fold, a:hover .mf-mono-f, a:focus-visible .mf-mono-f { animation: none; }
   #mobile-nav li { animation: none !important; }
