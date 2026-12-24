@@ -10,7 +10,7 @@ const openedAt = typeof window === 'undefined' ? '' : window.location.hash.slice
 let landed = false;
 
 /**
- * Eased wheel scrolling (Lenis, MIT) for a mouse or trackpad. Touch screens keep their own scrolling, and nothing
+ * Eased wheel and keyboard scrolling (Lenis, MIT) for a mouse or trackpad. Touch screens keep their own scrolling, and nothing
  * changes with reduced motion. It waits behind the opening screen and while a window is open over the page.
  */
 export function SmoothScroll() {
@@ -64,6 +64,8 @@ export function SmoothScroll() {
       lenis = new L({
         lerp: 0.14,
         smoothWheel: true,
+        // Space, arrows, Page Up/Down, Home and End glide too; fields, buttons and the desk keep their own keys.
+        smoothKeyboard: true,
         syncTouch: false,
         // Panels and windows that scroll by themselves keep the wheel.
         allowNestedScroll: true,
