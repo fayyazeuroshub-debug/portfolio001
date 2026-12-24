@@ -152,6 +152,9 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Shadows are redrawn only when something on the desk moves, not when only the camera does.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.debug.checkShaderErrors = false; // reading the logs stalls the page
   const canvas = renderer.domElement;
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
   canvas.setAttribute('aria-hidden', 'true');
@@ -695,7 +698,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
         const n = new THREE.Vector3().fromBufferAttribute(nor, i).normalize();
         const up = new THREE.Vector3().fromBufferAttribute(pos, i + 3).sub(new THREE.Vector3().fromBufferAttribute(pos, i)).normalize();
         const right = new THREE.Vector3().crossVectors(up, n);
-        faces.set(cell((uv.getX(i) + uv.getX(i + 1)) / 2, v), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, n)).invert());
+        faces.set(cell((uv.getX(i) + uv.getX(i + 1)) / 2, v), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, n)).normalize().invert());
       }
       turning.push({ mesh, faces, q: new THREE.Quaternion(), p: mesh.position.clone() });
       return mesh;
@@ -756,6 +759,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     const k = instant || first ? 1 : 1 - Math.exp(-dt * 9);
     for (const t of turning) {
       t.mesh.quaternion.slerp(t.q, k);
+      // (Unit quaternions only: otherwise the angle never reaches zero and the desk would redraw for ever.)
       const ang = t.mesh.quaternion.angleTo(t.q);
       const side = Math.abs(t.p.x - t.mesh.position.x);
       t.mesh.position.x += (t.p.x - t.mesh.position.x) * k;
@@ -764,7 +768,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       const y = t.p.y + (ang > 0.02 || side > 0.05 ? hop : 0);
       t.mesh.position.y += (y - t.mesh.position.y) * (instant || first ? 1 : 1 - Math.exp(-dt * 16));
       t.mesh.position.z = t.p.z + (turning.indexOf(t) === 0 ? Math.min(5, side * 1.6) : 0);
-      if (ang > 0.002 || side > 0.01 || Math.abs(t.p.y - t.mesh.position.y) > 0.01) moving = true;
+      if (ang > 0.004 || side > 0.01 || Math.abs(t.p.y - t.mesh.position.y) > 0.01) moving = true;
       else {
         t.mesh.quaternion.copy(t.q);
         t.mesh.position.copy(t.p);
@@ -1166,6 +1170,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
         // The model faces +X (forward), sits on its wheels at y = 0 and is centred.
         carBody.add(gltf.scene);
         carLoaded = true;
+        moved = true;
         applyMode();
         invalidate();
       },
@@ -1260,6 +1265,73 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     coneLines.push(cl);
   }
 
+  /* ---------- fewer draws ---------- */
+  // Ink lines and outlines that never move apart are joined: one draw for a whole object instead of dozens.
+  {
+    const loose = new Set<THREE.Object3D>([...turning.map((t) => t.mesh), ...mapCards.flat()]);
+    const keyMeshes = new Set<THREE.Object3D>([...keys.values()].map((k) => k.mesh));
+    const join = <T extends THREE.Object3D>(list: T[], skip: Set<THREE.Object3D>, make: (parent: THREE.Object3D, part: T[]) => T): T[] => {
+      const by = new Map<THREE.Object3D, T[]>(), keep: T[] = [];
+      for (const l of list) {
+        const mesh = l.parent!, group = mesh.parent;
+        if (!group || skip.has(mesh)) keep.push(l);
+        else by.set(group, [...(by.get(group) ?? []), l]);
+      }
+      by.forEach((part, group) => {
+        if (part.length < 2) keep.push(...part);
+        else {
+          const one = make(group, part);
+          group.add(one);
+          keep.push(one);
+        }
+      });
+      return keep;
+    };
+    const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+    const lines = join(edgeLines, new Set([...loose, ...keyMeshes]), (_, part) => {
+      const seg: number[] = [];
+      for (const l of part) {
+        const mesh = l.parent!;
+        mesh.updateMatrix();
+        const a = l.geometry.getAttribute('instanceStart'), b = l.geometry.getAttribute('instanceEnd');
+        for (let i = 0; i < a.count; i++) for (const p of [a, b]) seg.push(...v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrix).toArray());
+        mesh.remove(l);
+        l.geometry.dispose();
+      }
+      const one = new LineSegments2(new LineSegmentsGeometry().setPositions(seg), inkLine);
+      one.userData.edge = true;
+      one.raycast = () => {};
+      return one;
+    });
+    edgeLines.splice(0, edgeLines.length, ...lines);
+    const hullsOf = join(outlines, loose, (_, part) => {
+      const pos: number[] = [], nor: number[] = [], idx: number[] = [];
+      for (const o of part) {
+        const mesh = o.parent!, g = o.geometry, base = pos.length / 3;
+        mesh.updateMatrix();
+        nm.getNormalMatrix(mesh.matrix);
+        const p = g.getAttribute('position'), n = g.getAttribute('normal');
+        for (let i = 0; i < p.count; i++) {
+          pos.push(...v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrix).toArray());
+          nor.push(...v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize().toArray());
+        }
+        if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i));
+        else for (let i = 0; i < p.count; i++) idx.push(base + i);
+        mesh.remove(o);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      g.setIndex(idx);
+      disposables.push(g);
+      const one = new THREE.Mesh(g, outline05);
+      one.userData.outline = true;
+      one.raycast = () => {};
+      return one;
+    });
+    outlines.splice(0, outlines.length, ...hullsOf);
+  }
+
   /* ---------- mode ---------- */
   function applyMode() {
     for (const { mesh, mats } of all) {
@@ -1288,7 +1360,8 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   let pxPerUnit = 1;
   function fit() {
     const w = host.clientWidth || 1, h = host.clientHeight || 1;
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1) * pixelBoost);
+    // At most about 2.4 million pixels, so the zoom into the monitor stays light on any screen.
+    renderer.setPixelRatio(Math.min(Math.min(2, window.devicePixelRatio || 1) * pixelBoost, Math.max(1, Math.sqrt(2.4e6 / (w * h)))));
     renderer.setSize(w, h, false);
     const [vx, vy, vw, vh] = view;
     const s = Math.min(w / vw, h / vh);
@@ -1353,8 +1426,51 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   let disposed = false;
   let hullsDirty = true;
   let screenNow = 1, powerNow = 1;
+  // Nothing is drawn while the desk is off the screen, or before its shaders are ready.
+  let onScreen = true, warm = false;
+  /** Something on the desk moved (not only the camera or the screen's picture). */
+  let moved = true;
+  let hullsAt = 0;
   function invalidate() {
-    if (!raf && !disposed) raf = requestAnimationFrame(frame);
+    if (!raf && !disposed && onScreen && warm) raf = requestAnimationFrame(frame);
+  }
+  const seen = new IntersectionObserver(([e]) => {
+    onScreen = e.isIntersecting;
+    if (onScreen) invalidate();
+    else {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  }, { rootMargin: '80px' });
+  seen.observe(host);
+  /** Build the shaders for one look, with the lamp off or on (each needs its own), without holding up the page. */
+  function build(m: DeskMode, lampOn: boolean) {
+    const wantMode = mode, wantSpot = spot.castShadow;
+    mode = m;
+    spot.castShadow = lampOn;
+    applyMode();
+    const job = renderer.compileAsync(scene, camera).catch(() => {});
+    mode = wantMode;
+    spot.castShadow = wantSpot;
+    applyMode();
+    return Promise.race([job, new Promise((r) => setTimeout(r, 4000))]);
+  }
+  /** The drawing's shaders first, then the desk shows; the colour render's follow in the background, so neither the
+   *  first frame, the first scroll nor the first switch of the lamp has to wait for them. */
+  async function warmUp() {
+    spot.castShadow = false;
+    await build('line', false);
+    warm = true;
+    invalidate();
+    setTimeout(async () => {
+      if (disposed) return;
+      await build('render', false);
+      if (disposed) return;
+      // One colour frame, unseen (the drawing is put straight back), so its first real one is ready.
+      snapshot();
+      const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
+      setTimeout(() => idle(() => !disposed && void build('render', true)), 4000);
+    }, 60);
   }
 
   const rest = new THREE.Vector3();
@@ -1366,7 +1482,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
 
     // The 3D view follows the scroll.
     cam3d.t = st.view3d;
-    if (cam3d.step(dt, instant)) more = true;
+    const turning3d = cam3d.step(dt, instant);
     placeCamera();
 
     // Drawers: how far each is out. Under the pointer a closed one eases out a little.
@@ -1521,10 +1637,21 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     });
 
     drawScreen(screenNow, powerNow);
+    if (moved || more) renderer.shadowMap.needsUpdate = true;
+    moved = more;
     renderer.render(scene, cam);
     hullsDirty = true;
-    opts.onHulls();
-    if (more) invalidate();
+    // The clickable outlines follow a few times a second while things move, and exactly once they stop.
+    if (more || turning3d) {
+      if (t - hullsAt > 160) {
+        hullsAt = t;
+        opts.onHulls();
+      }
+      invalidate();
+    } else {
+      hullsAt = t;
+      opts.onHulls();
+    }
   }
 
   /* ---------- hulls (clickable outlines, in drawing units, without the hover lift) ---------- */
@@ -1624,6 +1751,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     st.intro = 1;
     applyMode();
     drawScreen(screenNow, powerNow);
+    renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     const c = document.createElement('canvas');
     c.width = canvas.width;
@@ -1649,6 +1777,9 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     canvas,
     set(next: Partial<Desk3DState>) {
       const lampBefore = st.lamp;
+      const changed = (Object.keys(next) as (keyof Desk3DState)[]).filter((k) => st[k] !== next[k]);
+      if (!changed.length) return;
+      if (changed.some((k) => k !== 'view3d')) moved = true;
       Object.assign(st, next);
       if ((lampBefore > 0.01) !== (st.lamp > 0.01)) applyMode();
       invalidate();
@@ -1657,6 +1788,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       if (m === mode) return;
       mode = m;
       applyMode();
+      moved = true;
       invalidate();
     },
     setView(v: readonly [number, number, number, number]) {
@@ -1673,7 +1805,8 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     },
     /** Extra canvas resolution while the page magnifies the drawing (the zoom into the monitor). */
     setBoost(b: number) {
-      const q = Math.max(1, Math.min(3, Math.round(b * 2) / 2));
+      // One step up as the zoom starts: resizing the canvas over and over is what stutters.
+      const q = b > 1.05 ? 3 : 1;
       if (q === pixelBoost) return;
       pixelBoost = q;
       fit();
@@ -1705,15 +1838,18 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
         k.until = performance.now() + 140;
         k.held = false;
       } else k.held = down;
+      moved = true;
       invalidate();
       return true;
     },
     carLoaded: () => carLoaded,
     invalidate,
+    warmUp,
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      seen.disconnect();
       scene.traverse((n) => {
         const m = n as THREE.Mesh;
         if (m.geometry) m.geometry.dispose?.();

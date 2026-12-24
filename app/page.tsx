@@ -2,6 +2,7 @@ import type { Viewport } from 'next';
 import { StudioHeader } from '@/components/studio/StudioHeader';
 import { StudioHero } from '@/components/studio/StudioHero';
 import { Loader } from '@/components/studio/Loader';
+import { SmoothScroll } from '@/components/studio/SmoothScroll';
 import { SiteCursor } from '@/components/studio/SiteCursor';
 import { About } from '@/components/studio/sections/About';
 import { Cases } from '@/components/studio/sections/Cases';
@@ -57,6 +58,7 @@ export default function Home() {
       </main>
       <Footer />
       <SiteCursor />
+      <SmoothScroll />
       <Loader />
       {/* Before the first paint: no opening screen on later visits, #section links or reduced motion. It also
           clears the screen if the page's scripts never start. */}

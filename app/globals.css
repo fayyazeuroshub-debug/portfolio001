@@ -85,6 +85,8 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: var(--nav-h);
 }
+/* While Lenis eases the wheel, the browser must not ease the same movement again. */
+html.lenis { scroll-behavior: auto; }
 body {
   background: var(--ivory);
   color: #1f1b16;

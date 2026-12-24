@@ -1,5 +1,6 @@
 'use client';
 
+import { scrollPageTo } from '../scroll';
 import { useEffect, useRef, useState } from 'react';
 import { processSteps, services } from '@/data/studio';
 import { LeadBoard } from './BidDesk';
@@ -42,7 +43,7 @@ export function Process() {
     if (!el) return;
     const run = el.offsetHeight - (window.innerHeight - NAV_H);
     const at = 0.06 + (i / (processSteps.length - 1)) * 0.88;
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - NAV_H + run * at });
+    scrollPageTo(el.getBoundingClientRect().top + window.scrollY - NAV_H + run * at);
   };
 
   if (!pin) {

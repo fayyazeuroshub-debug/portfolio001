@@ -600,6 +600,8 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
           }
         },
       });
+      await d.warmUp();
+      if (dead) return;
     } catch {
       d = null;
     }
@@ -858,15 +860,18 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
 
   // Draw the mosaic for the current phase.
   const cvRef = useRef<HTMLCanvasElement>(null);
+  const mosaicDrawn = useRef(false);
   useEffect(() => {
     const cv = cvRef.current, svg = svgRef.current, img = imgRef.current;
     if (!cv || !svg) return;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return;
     if (!mosaicOn || !img) {
-      ctx.clearRect(0, 0, cv.width, cv.height);
+      // Its context is only made once there is a mosaic to draw: making it on load holds the page up for a second.
+      if (mosaicDrawn.current) cv.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
       return;
     }
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    mosaicDrawn.current = true;
     const w = svg.clientWidth, h = svg.clientHeight;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {

@@ -11,8 +11,10 @@ import { IsoDesk } from './IsoDesk';
 import { useDamped, useOnce, useTween } from './motion';
 import { Cross, FineGrid, StatusDot } from './kit';
 import type { OsView } from './StudioOS';
+import { scrollPageTo } from './scroll';
 
-const StudioOS = dynamic(() => import('./StudioOS').then((m) => m.StudioOS), { ssr: false });
+const loadOS = () => import('./StudioOS');
+const StudioOS = dynamic(() => loadOS().then((m) => m.StudioOS), { ssr: false });
 
 /** Names on the desk keyboard for the browser's key names. */
 const KEY_NAMES: Record<string, string> = { ' ': 'Space', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', Escape: 'Esc', Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt', CapsLock: 'Caps', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down' };
@@ -43,7 +45,7 @@ const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefe
 function goToSection(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
-  el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+  scrollPageTo(el);
   history.replaceState(null, '', `#${id}`);
   el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
 }
@@ -65,8 +67,8 @@ export function StudioHero() {
   const [openedBy, setOpenedBy] = useState<string | null>(null);
   // Physical keys, mirrored on the desk keyboard.
   const [keyEvent, setKeyEvent] = useState<{ key: string; down: boolean; n: number } | null>(null);
-  // Scroll-linked values trail the scroll position slightly (about a second to settle), like a scrubbed timeline.
-  const progress = useDamped(scrollP, 0.06);
+  // Scroll-linked values trail the scroll position slightly (a fraction of a second to settle), like a scrubbed timeline.
+  const progress = useDamped(scrollP, 0.18);
   // The car's own position (from dragging, taps and keys) plus the distance scrolling has driven it, kept on the lane.
   // Scrolling down drives it forward over the first part of the scene; scrolling back up drives it back.
   const [carBase, setCarBase] = useState<number>(CAR_START);
@@ -81,6 +83,19 @@ export function StudioHero() {
   const panelOpener = useRef<Element | null>(null);
   const fetching = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(fetching.current), []);
+  // Fetch the computer's windows once the desk is up, so the first one opens at once.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const later = () => {
+      t = setTimeout(() => void loadOS().catch(() => {}), 1200);
+    };
+    if (document.documentElement.dataset.desk) later();
+    else window.addEventListener('mf:desk', later, { once: true });
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('mf:desk', later);
+    };
+  }, []);
 
   const openTop = useTween(drawer === 'drawer-top' ? 1 : 0, 520);
   const openBottom = useTween(drawer === 'drawer-bottom' ? 1 : 0, 520);
@@ -235,7 +250,7 @@ export function StudioHero() {
     if (pinned && el) {
       const top = el.getBoundingClientRect().top + window.scrollY - 56;
       const run = el.offsetHeight - (window.innerHeight - 56);
-      window.scrollTo({ top: top + run * target + (i === 2 ? 4 : 0), behavior: reduced() ? 'auto' : 'smooth' });
+      scrollPageTo(top + run * target + (i === 2 ? 4 : 0));
     } else setProgress(target);
   };
 

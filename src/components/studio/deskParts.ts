@@ -59,10 +59,7 @@ export function partText(id: string, part: string | null): string | null {
 
 
 export function webglOk() {
-  try {
-    const c = document.createElement('canvas');
-    return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
-  } catch {
-    return false;
-  }
+  // Only asks whether the browser knows WebGL 2: opening a test context here would cost half a second.
+  // If the scene then fails to start, the drawing stays as the desk.
+  return typeof window.WebGL2RenderingContext !== 'undefined';
 }
