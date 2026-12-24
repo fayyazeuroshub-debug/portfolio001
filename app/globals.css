@@ -306,6 +306,38 @@ body:has(.mf-loader.is-run:not(.is-done)) .hero-rise { animation-play-state: pau
   .fine-grid--7 { --n: 28; }
 }
 
+/* Hero actions: one strip with a slanted fold. The engraved lines run parallel to the fold and deepen on hover. */
+.fold-pair { --cut: 18px; display: flex; width: 100%; max-width: 440px; height: 64px; }
+.fold-a, .fold-b {
+  position: relative; isolation: isolate; display: flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: space-between; gap: 6px;
+  text-align: left; transition: flex-grow 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fold-a { padding: 0 calc(var(--cut) + 12px) 0 16px; background: rgb(var(--st-oxide)); color: rgb(var(--st-paper)); clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); }
+.fold-b { margin-left: calc(5px - var(--cut)); padding: 0 14px 0 calc(var(--cut) + 14px); flex-grow: 1.14; background: rgb(var(--st-ink)); color: rgb(var(--st-ink)); clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%); }
+/* the outline of the open half: a page-coloured sheet laid 1px inside the ink */
+.fold-b::before { content: ''; position: absolute; z-index: -2; inset: 1px; background: rgb(var(--st-bg)); clip-path: polygon(calc(var(--cut) - 0.5px) 0, 100% 0, 100% 100%, 0.5px 100%); }
+.fold-a::after, .fold-b::after {
+  content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; width: 100%; pointer-events: none; opacity: 0.5;
+  background: repeating-linear-gradient(105.7deg, currentColor 0 1px, transparent 1px 5px);
+  transition: opacity 0.4s ease;
+}
+.fold-a::after { right: 0; -webkit-mask-image: linear-gradient(285.7deg, #000 17px, transparent 40px); mask-image: linear-gradient(285.7deg, #000 17px, transparent 40px); }
+.fold-b::after { left: 0; color: rgb(var(--st-oxide)); -webkit-mask-image: linear-gradient(105.7deg, #000 17px, transparent 40px); mask-image: linear-gradient(105.7deg, #000 17px, transparent 40px); }
+.fold-text { display: block; min-width: 0; white-space: nowrap; }
+.fold-lead { display: block; font-family: var(--font-mono), monospace; font-size: 10px; line-height: 1; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.8; }
+.fold-main { display: block; margin-top: 7px; font-family: var(--font-name), sans-serif; font-size: 17px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; text-decoration: underline transparent; text-underline-offset: 4px; }
+.fold-arrow { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.fold-a:hover, .fold-a:focus-visible { flex-grow: 1.3; }
+.fold-b:hover, .fold-b:focus-visible { flex-grow: 1.5; }
+.fold-a:hover .fold-arrow, .fold-a:focus-visible .fold-arrow { transform: translate(3px, -3px); }
+.fold-b:hover .fold-arrow, .fold-b:focus-visible .fold-arrow { transform: translateX(4px); }
+.fold-a:hover::after, .fold-b:hover::after { opacity: 1; }
+.fold-a:focus-visible, .fold-b:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+.fold-a:focus-visible .fold-main, .fold-b:focus-visible .fold-main { text-decoration-color: currentColor; }
+@media (max-width: 420px) { .fold-pair { height: 60px; } .fold-a { padding-left: 13px; } .fold-main { font-size: 15.5px; } }
+@media (max-width: 350px) { .fold-b { padding-right: 9px; padding-left: calc(var(--cut) + 9px); } .fold-main { font-size: 14.5px; } }
+@media (prefers-reduced-motion: reduce) { .fold-a, .fold-b, .fold-arrow, .fold-a::after, .fold-b::after { transition: none; } }
+
 /* Monogram: on hover or focus the engraved panels are drawn in and the green F opens out of it. */
 a:hover .mf-mono-fold,
 a:focus-visible .mf-mono-fold { animation: mf-fold 0.7s cubic-bezier(0.16, 1, 0.3, 1); }

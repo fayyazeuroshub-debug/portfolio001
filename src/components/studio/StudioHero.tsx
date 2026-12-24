@@ -386,22 +386,21 @@ export function StudioHero() {
                   <p className="mt-6 max-w-md text-[16px] leading-relaxed text-st-mute lg:[@media(max-height:760px)]:mt-3">
                     From job post to <em className="font-display text-st-ink">client conversation</em>: lead research, qualification, tailored proposals and steady follow-up, run as one pipeline.
                   </p>
-                  <div className="mt-8 flex flex-wrap items-center gap-3 lg:[@media(max-height:760px)]:mt-5">
-                    <button
-                      type="button"
-                      onClick={(e) => activate(deskObject('monitor')!, e.currentTarget)}
-                      className="group flex items-center gap-3 bg-st-oxide py-2 pl-5 pr-2 font-mono text-xs uppercase tracking-wider text-st-paper transition hover:bg-st-ink"
-                    >
-                      Open the computer
-                      <span aria-hidden className="grid h-7 w-7 place-items-center border border-st-paper/30 transition group-hover:translate-x-0.5">
-                        ↗
+                  {/* One strip folded across the middle, like the logo; the side you point at opens wider. */}
+                  <div className="fold-pair mt-8 lg:[@media(max-height:760px)]:mt-5">
+                    <button type="button" onClick={(e) => activate(deskObject('monitor')!, e.currentTarget)} className="fold-a">
+                      <span className="fold-text">
+                        <span className="fold-lead">Open the </span>
+                        <span className="fold-main">computer</span>
                       </span>
+                      <svg aria-hidden viewBox="0 0 16 16" className="fold-arrow"><path d="M3 13 13 3M5 3h8v8" /></svg>
                     </button>
-                    <a href="#contact" className="group flex items-center gap-3 border border-st-ink/25 py-2 pl-5 pr-2 font-mono text-xs uppercase tracking-wider transition hover:border-st-ink">
-                      Start a conversation
-                      <span aria-hidden className="grid h-7 w-7 place-items-center border border-st-ink/20 transition group-hover:translate-x-0.5">
-                        →
+                    <a href="#contact" className="fold-b">
+                      <span className="fold-text">
+                        <span className="fold-lead">Start a </span>
+                        <span className="fold-main">conversation</span>
                       </span>
+                      <svg aria-hidden viewBox="0 0 16 16" className="fold-arrow"><path d="M1 8h14M9.500 2.500 15 8l-5.500 5.500" /></svg>
                     </a>
                   </div>
                 </div>
