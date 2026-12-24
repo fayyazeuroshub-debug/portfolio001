@@ -306,37 +306,38 @@ body:has(.mf-loader.is-run:not(.is-done)) .hero-rise { animation-play-state: pau
   .fine-grid--7 { --n: 28; }
 }
 
-/* Hero actions: one strip with a slanted fold. The engraved lines run parallel to the fold and deepen on hover. */
-.fold-pair { --cut: 18px; display: flex; width: 100%; max-width: 440px; height: 64px; }
+/* Hero actions: one strip with a slanted fold and soft corners. Each half is a straight end plus a skewed end,
+   so the corners at the fold are round too; the skewed end carries the engraved lines, which deepen on hover. */
+.fold-pair { --r: 11px; display: flex; width: 100%; max-width: 420px; height: 52px; }
 .fold-a, .fold-b {
   position: relative; isolation: isolate; display: flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: space-between; gap: 6px;
-  text-align: left; transition: flex-grow 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: var(--r); text-align: left; transition: flex-grow 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.fold-a { padding: 0 calc(var(--cut) + 12px) 0 16px; background: rgb(var(--st-oxide)); color: rgb(var(--st-paper)); clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); }
-.fold-b { margin-left: calc(5px - var(--cut)); padding: 0 14px 0 calc(var(--cut) + 14px); flex-grow: 1.14; background: rgb(var(--st-ink)); color: rgb(var(--st-ink)); clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%); }
-/* the outline of the open half: a page-coloured sheet laid 1px inside the ink */
-.fold-b::before { content: ''; position: absolute; z-index: -2; inset: 1px; background: rgb(var(--st-bg)); clip-path: polygon(calc(var(--cut) - 0.5px) 0, 100% 0, 100% 100%, 0.5px 100%); }
-.fold-a::after, .fold-b::after {
-  content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; width: 100%; pointer-events: none; opacity: 0.5;
-  background: repeating-linear-gradient(105.7deg, currentColor 0 1px, transparent 1px 5px);
-  transition: opacity 0.4s ease;
+.fold-a { --line: rgb(var(--st-paper) / 0.45); padding: 0 28px 0 16px; color: rgb(var(--st-paper)); }
+.fold-b { --line: rgb(var(--st-oxide) / 0.5); margin-left: -11px; padding: 0 14px 0 32px; flex-grow: 1.16; color: rgb(var(--st-ink)); }
+.fold-a::before, .fold-a::after, .fold-b::before, .fold-b::after { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; pointer-events: none; }
+.fold-a::before { left: 0; right: 45%; border-radius: var(--r) 0 0 var(--r); background: rgb(var(--st-oxide)); }
+.fold-a::after {
+  left: 35%; right: 8px; transform: skewX(-15.7deg); border-radius: 0 var(--r) var(--r) 0;
+  background: linear-gradient(to left, transparent, rgb(var(--st-oxide)) 24px), repeating-linear-gradient(to left, transparent 0 4px, var(--line) 4px 5px), rgb(var(--st-oxide));
 }
-.fold-a::after { right: 0; -webkit-mask-image: linear-gradient(285.7deg, #000 17px, transparent 40px); mask-image: linear-gradient(285.7deg, #000 17px, transparent 40px); }
-.fold-b::after { left: 0; color: rgb(var(--st-oxide)); -webkit-mask-image: linear-gradient(105.7deg, #000 17px, transparent 40px); mask-image: linear-gradient(105.7deg, #000 17px, transparent 40px); }
+.fold-b::before { left: 45%; right: 0; border: solid rgb(var(--st-ink)); border-width: 1px 1px 1px 0; border-radius: 0 var(--r) var(--r) 0; }
+.fold-b::after {
+  left: 8px; right: 45%; transform: skewX(-15.7deg); border: solid rgb(var(--st-ink)); border-width: 1px 0 1px 1px; border-right-color: transparent; border-radius: var(--r) 0 0 var(--r); -webkit-mask-image: linear-gradient(to left, transparent 2px, #000 2px); mask-image: linear-gradient(to left, transparent 2px, #000 2px);
+  background: linear-gradient(to right, transparent, rgb(var(--st-bg)) 22px) 0 0 / 28px 100% no-repeat, repeating-linear-gradient(to right, transparent 0 4px, var(--line) 4px 5px) 0 0 / 24px 100% no-repeat;
+}
 .fold-text { display: block; min-width: 0; white-space: nowrap; }
-.fold-lead { display: block; font-family: var(--font-mono), monospace; font-size: 10px; line-height: 1; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.8; }
-.fold-main { display: block; margin-top: 7px; font-family: var(--font-name), sans-serif; font-size: 17px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; text-decoration: underline transparent; text-underline-offset: 4px; }
-.fold-arrow { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
-.fold-a:hover, .fold-a:focus-visible { flex-grow: 1.3; }
-.fold-b:hover, .fold-b:focus-visible { flex-grow: 1.5; }
-.fold-a:hover .fold-arrow, .fold-a:focus-visible .fold-arrow { transform: translate(3px, -3px); }
-.fold-b:hover .fold-arrow, .fold-b:focus-visible .fold-arrow { transform: translateX(4px); }
-.fold-a:hover::after, .fold-b:hover::after { opacity: 1; }
-.fold-a:focus-visible, .fold-b:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
-.fold-a:focus-visible .fold-main, .fold-b:focus-visible .fold-main { text-decoration-color: currentColor; }
-@media (max-width: 420px) { .fold-pair { height: 60px; } .fold-a { padding-left: 13px; } .fold-main { font-size: 15.5px; } }
-@media (max-width: 350px) { .fold-b { padding-right: 9px; padding-left: calc(var(--cut) + 9px); } .fold-main { font-size: 14.5px; } }
-@media (prefers-reduced-motion: reduce) { .fold-a, .fold-b, .fold-arrow, .fold-a::after, .fold-b::after { transition: none; } }
+.fold-lead { display: block; font-family: var(--font-mono), monospace; font-size: 9.5px; line-height: 1; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.8; }
+.fold-main { display: block; margin-top: 5px; font-family: var(--font-name), sans-serif; font-size: 16px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+.fold-arrow { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.fold-a:hover, .fold-a:focus-visible { --line: rgb(var(--st-paper) / 0.95); flex-grow: 1.3; }
+.fold-b:hover, .fold-b:focus-visible { --line: rgb(var(--st-oxide)); flex-grow: 1.5; }
+.fold-a:hover .fold-arrow, .fold-a:focus-visible .fold-arrow { transform: translate(2px, -2px); }
+.fold-b:hover .fold-arrow, .fold-b:focus-visible .fold-arrow { transform: translateX(3px); }
+.fold-a:focus-visible, .fold-b:focus-visible { z-index: 1; outline: 2px solid rgb(var(--st-oxide)); outline-offset: 3px; }
+@media (max-width: 420px) { .fold-pair { height: 50px; } .fold-a { padding-left: 14px; } .fold-main { font-size: 15.5px; } }
+@media (max-width: 350px) { .fold-b { padding-right: 10px; padding-left: 27px; } .fold-main { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .fold-a, .fold-b, .fold-arrow { transition: none; } }
 
 /* Monogram: on hover or focus the engraved panels are drawn in and the green F opens out of it. */
 a:hover .mf-mono-fold,
