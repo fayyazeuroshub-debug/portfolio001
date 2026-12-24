@@ -103,6 +103,8 @@ type DeskObj = {
 
 /** Bottom edge of the monitor's picture (desk z); the picture is 60 × 34. */
 const SCREEN_Z0 = 83.76;
+/** Centre of the phone's screen, from the foot of its stand (desk y and z). */
+const PHONE = { y: 0.83, z: 11.05 };
 /** The power button on the monitor's foot. */
 const POWER_AT: [number, number, number] = [84, 20.5, 77.4];
 
@@ -1045,6 +1047,50 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     stow(folio, 0);
   }
 
+  // Phone on its stand (contact). The screen is our own drawing: it wakes when the phone is pointed at.
+  const phone = object('phone', W(114, 43, 76));
+  let phoneAwake = false;
+  let drawPhone = () => {};
+  {
+    const o = phone.group.position;
+    phone.group.add(model('phone-stand', '#c4c7c9', o, { rough: 0.35, metal: 0.55, edges: 40, outline: true }));
+    phone.group.add(model('phone-frame', '#8e9296', o, { rough: 0.3, metal: 0.6, edges: false, outline: true }));
+    phone.group.add(model('phone-back', '#e9e7e2', o, { rough: 0.4, edges: false }));
+    phone.group.add(model('phone-glass', '#0e100f', o, { rough: 0.15, edges: false, ink: true }));
+    const w = 7.2, h = 15.7;
+    const scr = decal('front', [0, 0, 0], w, h, (g) => {
+      const on = phoneAwake;
+      g.fillStyle = on ? OXIDE : '#141715';
+      g.beginPath();
+      g.roundRect(0, 0, w, h, 0.7);
+      g.fill();
+      g.fillStyle = '#0a0b0a';
+      g.beginPath();
+      g.arc(w / 2, 0.55, 0.17, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#f2efe8';
+      g.font = `800 1.9px ${DISPLAY()}`;
+      g.fillText("Let's", 0.7, 3.6);
+      g.fillText('talk.', 0.7, 5.5);
+      g.font = `0.62px ${MONO()}`;
+      ['EMAIL', 'PHONE', 'LINKEDIN'].forEach((t, i) => {
+        const y = 7.6 + i * 2.1;
+        g.strokeStyle = 'rgba(242,239,232,.35)';
+        g.lineWidth = 0.05;
+        g.strokeRect(0.7, y, w - 1.4, 1.65);
+        g.fillText(t, 1.15, y + 1.04);
+        g.fillText('→', w - 1.65, y + 1.04);
+      });
+      g.fillStyle = 'rgba(242,239,232,.7)';
+      g.fillRect(w / 2 - 1.1, h - 0.5, 2.2, 0.12);
+    }, undefined, 44);
+    // Same lean as the stand's rest (see _build/build.mjs).
+    scr.mesh.rotation.x = -Math.atan2(0.483, 0.875);
+    scr.mesh.position.copy(W(114, 43 + PHONE.y, 76.08 + PHONE.z).sub(o));
+    phone.group.add(scr.mesh);
+    drawPhone = scr.redraw;
+  }
+
   // Pipeline papers: two printed sheets; the top one slides out when they are opened.
   const papers = object('papers', W(140, 38, 76.6));
   const topSheet = new THREE.Group();
@@ -1363,6 +1409,12 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       const k = Math.min(1, Math.max(0, (coverOpen.v - 0.35 - i * 0.15) / 0.35));
       p.rotation.z = k * k * (3 - 2 * k) * (1.8 - i * 0.12);
     });
+
+    const awake = st.hover === 'phone';
+    if (awake !== phoneAwake) {
+      phoneAwake = awake;
+      drawPhone();
+    }
 
     // Folio cover opens on its left edge; the papers' top sheet slides out.
     folioOpen.t = st.open === 'folio' ? 1 : st.hover === 'folio' ? 0.12 : 0;

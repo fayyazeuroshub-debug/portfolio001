@@ -39,7 +39,7 @@ export function Strengths() {
   const [ref, state] = useEnter<HTMLUListElement>(0.3);
   const on = state !== 'wait';
   return (
-    <Sub n="02.1" title="What I bring to the pipeline." note="Three parts of one background, all from the CV.">
+    <Sub n="02.1" title="What I bring to the pipeline." note="Three parts of one background.">
       <ul ref={ref} className="grid cells border-t border-st-line md:grid-cols-3">
         {STRENGTHS.map((s, i) => (
           <Reveal as="li" key={s.k} delay={i * 90} className={`group flex flex-col bg-st-bg py-6 transition-colors duration-500 hover:bg-st-paper ${PAD}`}>
@@ -154,7 +154,7 @@ export function SkillsAndStudy() {
   const [ref, state] = useEnter<HTMLUListElement>(0.3);
   const on = state !== 'wait';
   return (
-    <Sub n="07.2" title="Key skills and education." note="From the CV and the services above." className="mt-20 md:mt-28">
+    <Sub n="07.2" title="Key skills and education." note="The skills behind the services above." className="mt-20 md:mt-28">
       <ul ref={ref} className={`flex flex-wrap gap-2 border-t border-st-line py-7 ${PAD}`}>
         {SKILLS.map((s, i) => (
           <li

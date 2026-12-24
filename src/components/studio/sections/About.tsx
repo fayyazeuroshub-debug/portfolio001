@@ -95,7 +95,7 @@ export function About() {
             </dl>
             <Reveal replay className="mt-8 flex flex-wrap items-baseline gap-x-6 gap-y-3">
               <a href="/Muhammad-Fayyaz-CV.pdf" download className="border-b border-st-ink pb-0.5 text-sm font-medium transition hover:border-st-oxide hover:text-st-oxide">
-                Download CV (PDF, 2 pages)
+                Download CV (PDF, 1 page)
               </a>
               <a href="/cv" className="text-sm text-st-mute underline underline-offset-4 hover:text-st-ink">
                 View online

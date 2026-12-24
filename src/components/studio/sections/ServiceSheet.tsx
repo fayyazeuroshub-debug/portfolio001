@@ -87,7 +87,7 @@ export function ServiceSheet({ i, onTurn, onClose }: { i: number; onTurn: (i: nu
           <aside className="flex flex-col gap-6 border-t border-st-line bg-st-sand px-4 py-6 sm:px-6 md:border-l md:border-t-0">
             <IsoIcon key={i} i={i} className="hidden h-36 w-full md:block" />
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Related tools, from the CV</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Related tools</p>
               <ul className="mt-3 flex flex-wrap gap-1.5">
                 {s.tools.map((t) => (
                   <li key={t} className="border border-st-ink/20 bg-st-paper px-2 py-1 font-mono text-[11px]">

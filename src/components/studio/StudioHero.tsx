@@ -314,7 +314,7 @@ export function StudioHero() {
     if (t.closest('input,textarea,select,[contenteditable="true"],[role="tablist"]')) return;
     const label = keyLabel(e.key);
     if (label && !e.repeat) setKeyEvent((v) => ({ key: label, down: true, n: (v?.n ?? 0) + 1 }));
-    const map: Record<string, string> = { m: 'monitor', b: 'books', p: 'papers', l: 'lamp', d: 'drawer-top' };
+    const map: Record<string, string> = { m: 'monitor', b: 'books', p: 'papers', c: 'phone', l: 'lamp', d: 'drawer-top' };
     const id = map[e.key.toLowerCase()];
     if (!id) return;
     e.preventDefault();
@@ -496,7 +496,7 @@ export function StudioHero() {
                   </li>
                 ))}
               </ol>
-              <p className="hidden text-st-mute md:block">Select the screen, papers or lamp · open a drawer · drag the toy car</p>
+              <p className="hidden text-st-mute md:block">Select the screen, phone or lamp · open a drawer · drag the toy car</p>
               <p aria-live="polite" className="text-st-oxide">
                 {announce || (pinned && stage < 2 ? 'Scroll to render ↓' : `Verified report · ${REPORT_PERIOD}`)}
               </p>

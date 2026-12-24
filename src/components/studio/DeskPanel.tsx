@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { DESK_KEYS, type DeskPanelId } from '@/data/studioDesk';
-import { education, languages, skillGroups } from '@/data/profile';
+import { education, languages, cvSkills, cvTools } from '@/data/profile';
 import { REPORT_PERIOD, reportKpis } from '@/data/report';
 import { bidCategories, bidLog, inviteLog, PIPELINE_SOURCE } from '@/data/pipelineLog';
 import { prefersReduced } from './motion';
@@ -127,7 +127,7 @@ function Books() {
       <div role="tabpanel" id={`book-panel-${tab}`} aria-labelledby={`book-tab-${tab}`} className="pt-4">
         {tab === 0 && (
           <dl className="space-y-3">
-            {skillGroups.map((g) => (
+            {[...cvSkills, ...cvTools].map((g) => (
               <div key={g.title}>
                 <dt className="font-mono text-[10px] uppercase tracking-wider text-st-oxide">{g.title}</dt>
                 <dd className="mt-1 text-[13px] leading-relaxed text-st-ink/85">{g.items.join(' · ')}</dd>

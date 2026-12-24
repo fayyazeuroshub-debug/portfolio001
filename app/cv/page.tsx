@@ -1,15 +1,13 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
-import { careerLabel, education, languages, profile, roles, skillGroups } from '@/data/profile';
-import { REPORT_PERIOD, reportKpis } from '@/data/report';
+import { achievements, cvSkills, cvTools, education, profile, roles } from '@/data/profile';
 import { site, siteUrl } from '@/data/site';
 
-const publicUrl = siteUrl.includes('localhost') ? null : siteUrl.replace(/^https?:\/\//, '');
+const publicUrl = siteUrl.includes('localhost') ? 'fayyaz1307.vercel.app' : siteUrl.replace(/^https?:\/\//, '');
 
 /**
  * PUBLIC CV — the printable source of /Muhammad-Fayyaz-CV.pdf.
- * Built only from verified data already on the site. Deliberately left out: home area, referee details,
- * client names, the invites count, and any figure not in the CV or the verified report.
+ * Built only from verified data already on the site. Deliberately left out: the city, home area, referee details
+ * and client names. Text follows the CV of December 2026; EurosHub is the current job, so it ends in "Present".
  * Regenerate the PDF after editing (see CLAUDE_RESUME.md).
  */
 export const metadata: Metadata = {
@@ -17,13 +15,6 @@ export const metadata: Metadata = {
   description: `Curriculum vitae of ${profile.name}, ${site.role}.`,
   robots: { index: false }, // the PDF is the shareable copy; keep search results on the home page
 };
-
-// The invites count must never appear: only these report figures are shown.
-const KPI_KEYS = ['bids', 'rate', 'followups', 'leads', 'profiles', 'eod'] as const;
-const kpis = KPI_KEYS.map((k) => reportKpis.find((x) => x.key === k)!);
-
-const levels = (l: (typeof languages)[number]) =>
-  [l.read && 'read', l.write && 'write', l.speak && 'speak'].filter(Boolean).join(' · ');
 
 function Heading({ children }: { children: React.ReactNode }) {
   return <h2 className="border-b border-[#16181b] pb-1.5 font-mono text-[10.5px] uppercase tracking-[0.18em] text-[#16181b]">{children}</h2>;
@@ -51,7 +42,7 @@ export default function CvPage() {
         <header className="flex items-start justify-between gap-6 border-b-2 border-[#16181b] pb-5">
           <div>
             <h1 className="font-name text-[30px] font-extrabold leading-none tracking-[-0.02em]">{profile.name}</h1>
-            <p className="mt-2 font-display text-[17px] font-light">{site.role} · AI Researcher</p>
+            <p className="mt-2 font-display text-[17px] font-light">{site.role}</p>
             <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-[#3d3a35]">
               <li>Pakistan · PKT (UTC+5)</li>
               <li><a href={`mailto:${profile.email}`}>{profile.email}</a></li>
@@ -59,34 +50,26 @@ export default function CvPage() {
               <li><a href={profile.linkedin}>{profile.linkedin.replace(/^https:\/\/www\./, '').replace(/\/$/, '')}</a></li>
             </ul>
           </div>
-          <div className="relative h-[34mm] w-[28mm] shrink-0 overflow-hidden bg-[#ddd7cc]">
-            <Image src={profile.photo} alt={`Portrait of ${profile.name}`} fill sizes="120px" className="object-cover" priority />
-          </div>
         </header>
 
         {/* Summary */}
         <section className="mt-5">
           <Heading>Profile</Heading>
           <p className="mt-2.5 text-[12px] leading-[1.6]">
-            Business Development Executive with {careerLabel.replace('yrs', 'years').replace('mos', 'months')} in business development
-            and client-facing roles. I run Upwork business development end to end: lead research, prospect qualification, tailored
-            proposals, consistent follow-up and daily pipeline reporting. I combine AI tools and graphic design with business development
-            to build engaging content, practical solutions and long-term client relationships.
+            {profile.summary}
           </p>
         </section>
 
-        {/* Verified results */}
+        {/* Selected achievements */}
         <section className="mt-5">
-          <Heading>Verified results · Performance report, {REPORT_PERIOD}</Heading>
-          <dl className="mt-3 grid grid-cols-3 gap-x-6 gap-y-3">
-            {kpis.map((k) => (
-              <div key={k.key} className="border-l-2 border-[#9a3a20] pl-2.5">
-                <dt className="text-[10px] uppercase tracking-wider text-[#5c5852]">{k.label}</dt>
-                <dd className="font-display text-[19px] font-light leading-tight">{k.value}</dd>
-              </div>
+          <Heading>Selected achievements</Heading>
+          <ul className="mt-2.5 grid gap-1.5 text-[11.5px] leading-[1.5]">
+            {achievements.map((a) => (
+              <li key={a.title}>
+                <strong className="font-semibold">{a.title}.</strong> {a.text}
+              </li>
             ))}
-          </dl>
-          <p className="mt-2.5 text-[10px] text-[#5c5852]">Results for this two-week period only, compiled from daily end-of-day reports. Not lifetime totals.</p>
+          </ul>
         </section>
 
         {/* Experience */}
@@ -101,28 +84,29 @@ export default function CvPage() {
                 </h3>
                 <span className="shrink-0 font-mono text-[10.5px] text-[#5c5852]">{r.label}</span>
               </div>
-              {r.alt && <p className="text-[11px] italic text-[#5c5852]">Working as {r.alt}</p>}
               <ul className="mt-1.5 grid list-none gap-1 text-[11.5px] leading-[1.5]">
                 {r.responsibilities.map((x) => (
-                  <li key={x} className="relative pl-3.5 before:absolute before:left-0 before:top-[0.6em] before:h-[4px] before:w-[4px] before:bg-[#9a3a20]">{x}</li>
+                  <li key={x} className="relative pl-3.5 before:absolute before:left-0 before:top-[0.6em] before:h-[4px] before:w-[4px] before:bg-[#1f5a43]">{x}</li>
                 ))}
               </ul>
             </article>
           ))}
         </section>
 
-        {/* Skills */}
-        <section className="mt-5 break-inside-avoid">
-          <Heading>Skills &amp; tools</Heading>
-          <dl className="mt-2.5 grid gap-1.5 text-[11.5px] leading-[1.5]">
-            {skillGroups.map((g) => (
-              <div key={g.title} className="grid grid-cols-[46mm_1fr] gap-3">
-                <dt className="font-semibold">{g.title}</dt>
-                <dd>{g.items.join(', ')}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        {/* Skills and tools */}
+        {([['Business development skills', cvSkills], ['Tools', cvTools]] as const).map(([title, groups]) => (
+          <section key={title} className="mt-5 break-inside-avoid">
+            <Heading>{title}</Heading>
+            <dl className="mt-2.5 grid gap-1.5 text-[11.5px] leading-[1.5]">
+              {groups.map((g) => (
+                <div key={g.title} className="grid grid-cols-[65mm_1fr] gap-3">
+                  <dt className="font-semibold">{g.title}</dt>
+                  <dd>{g.items.map((x, i) => (i && groups === cvSkills ? x.toLowerCase() : x)).join(', ')}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
 
         {/* Education + languages */}
         <section className="mt-5 grid grid-cols-2 gap-8 break-inside-avoid">
@@ -134,20 +118,14 @@ export default function CvPage() {
           </div>
           <div>
             <Heading>Languages</Heading>
-            <ul className="mt-2.5 grid gap-1 text-[11.5px]">
-              {languages.map((l) => (
-                <li key={l.name} className="flex justify-between gap-3">
-                  <span className="font-semibold">{l.name}</span>
-                  <span className="text-[#5c5852]">{levels(l)}</span>
-                </li>
-              ))}
-            </ul>
+            <p className="mt-2.5 text-[11.5px]">English, Urdu and Punjabi (spoken and written)</p>
+            <p className="text-[11.5px]">Arabic (reading and writing)</p>
           </div>
         </section>
 
         <footer className="mt-6 flex justify-between border-t border-[#cec7bb] pt-2.5 text-[10px] text-[#5c5852]">
           <span>References available on request.</span>
-          <span>{publicUrl ? `Portfolio: ${publicUrl}` : 'Portfolio: The Dealflow Studio'}</span>
+          <span>Portfolio: {publicUrl}</span>
         </footer>
       </main>
     </div>

@@ -15,7 +15,7 @@ const CAR_Y_REST = 68;
 /** Desk keyboard letters that run a desk object (same as the desk keys). */
 /** Bottom edge of the monitor's picture (desk z), as in the 3D scene. */
 const SCREEN_Z0 = 83.76;
-const KEY_RUNS: Record<string, string> = { M: 'monitor', B: 'books', P: 'papers', L: 'lamp', D: 'drawer-top' };
+const KEY_RUNS: Record<string, string> = { M: 'monitor', B: 'books', P: 'papers', C: 'phone', L: 'lamp', D: 'drawer-top' };
 
 /**
  * The Dealflow desk as an isometric technical drawing, built from simple boxes in a 3D grid
@@ -311,6 +311,20 @@ function buildScene(open: { top: number; bottom: number; low: number }, lamp: nu
           <line key={r} x1={2} y1={2.2 + r * 2.6 + fx.keys * 0.35} x2={44} y2={2.2 + r * 2.6 + fx.keys * 0.35} stroke={fx.keys > 0.5 && L !== 'line' ? OXIDE : inkFor(L)} strokeDasharray="1.6 0.9" strokeWidth={1.4} opacity={0.55 + 0.35 * fx.keys} {...ns} />
         ))}
       </g>
+    ),
+  });
+  // Phone leaning on its stand (contact).
+  const phonePts = [P(110.15, 39.6, 94.2), P(117.85, 39.6, 94.2), P(117.85, 47.5, 79.9), P(110.15, 47.5, 79.9)];
+  add({ key: 'phone-stand', id: 'phone', box: [110.6, 117.4, 38.3, 48.3, 76, 76.4], color: '#c4c7c9' });
+  add({
+    key: 'phone',
+    id: 'phone',
+    hull: phonePts,
+    draw: (L) => (
+      <>
+        <polyline points={pts([P(114, 38.6, 76.4), P(114, 43, 85.8), P(114, 47.3, 79.4)])} fill="none" stroke={inkFor(L)} strokeWidth={1.6} />
+        <polygon points={pts(phonePts)} fill={L === 'line' ? PAPER : '#141715'} stroke={INK} strokeWidth={1.4} strokeLinejoin="round" />
+      </>
     ),
   });
   // Pipeline papers under the lamp: two printed sheets, slightly offset.

@@ -5,7 +5,7 @@ import { skillGroups } from '@/data/profile';
 import { BLEED, FRAME, Head, Marks, PAD, Reveal, usePassProgress } from '../kit';
 import { FillWords } from '../AboutReveal';
 
-/** Tools named in the CV, with the group the CV puts them in. Upwork comes from the role and the report. */
+/** Tools with the group they belong to. Upwork comes from the role and the report. */
 const pick = (names: string[]) =>
   names.flatMap((n) => {
     const g = skillGroups.find((x) => x.items.some((i) => i === n || i.startsWith(n)));
@@ -39,7 +39,7 @@ export function Tools() {
       <div className={`${FRAME} border-t border-st-line`}>
         <Marks />
         <div className={`${PAD} pt-20 md:pt-28`}>
-          <Head id="tools" n="06" label="Tools" title="The tools behind the pipeline." intro={<FillWords className="text-[17px] font-medium leading-[1.45] text-st-ink lg:text-lg" text="CRM, task boards, calls, spreadsheets and AI writing aids, as listed in the CV. Point at a tool to find its group below." />} />
+          <Head id="tools" n="06" label="Tools" title="The tools behind the pipeline." intro={<FillWords className="text-[17px] font-medium leading-[1.45] text-st-ink lg:text-lg" text="CRM, task boards, calls, spreadsheets and AI writing aids. Point at a tool to find its group below." />} />
         </div>
         <div ref={ref} role="group" aria-label="Tools" className="mt-12 border-t border-st-line" onPointerLeave={() => setLit(null)}>
           {ROWS.map((items, i) => (

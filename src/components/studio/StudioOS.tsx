@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { appById, DESK_OBJECTS, OS_APPS, openedFrom, type OsApp } from '@/data/studioDesk';
 import { cases, processSteps, services, type Basis } from '@/data/studio';
-import { careerLabel, education, languages, profile, roles, skillGroups } from '@/data/profile';
+import { achievements, careerLabel, cvSkills, cvTools, education, languages, profile, roles } from '@/data/profile';
 import { dailyLog, focusAreas, REPORT_PERIOD, reportKpis } from '@/data/report';
 import { bidLog, inviteLog, PIPELINE_SOURCE } from '@/data/pipelineLog';
 import { usePersisted } from '@/lib/store';
@@ -607,6 +607,19 @@ function CvApp() {
           Printable version<span className="sr-only"> (opens in a new tab)</span>
         </a>
       </div>
+      <section aria-labelledby="cv-ach" className="mt-10">
+        <h4 id="cv-ach" className="border-b border-st-ink pb-1.5 font-mono text-[11px] uppercase tracking-[0.16em]">
+          Selected achievements
+        </h4>
+        <dl className="mt-4 grid gap-5 md:grid-cols-3">
+          {achievements.map((a) => (
+            <div key={a.title}>
+              <dt className="font-medium">{a.title}</dt>
+              <dd className="mt-1 text-sm leading-relaxed text-st-ink/80">{a.text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <section aria-labelledby="cv-exp" className="mt-10">
         <h4 id="cv-exp" className="border-b border-st-ink pb-1.5 font-mono text-[11px] uppercase tracking-[0.16em]">
           Experience
@@ -656,7 +669,7 @@ function CvApp() {
           Skills & tools
         </h4>
         <dl className="mt-4 space-y-3 text-sm">
-          {skillGroups.map((g) => (
+          {[...cvSkills, ...cvTools].map((g) => (
             <div key={g.title} className="grid gap-1 md:grid-cols-[14rem_1fr]">
               <dt className="font-medium">{g.title}</dt>
               <dd className="text-st-ink/80">{g.items.join(', ')}</dd>

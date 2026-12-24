@@ -14,7 +14,7 @@ export const profile = {
   linkedin: 'https://www.linkedin.com/in/muhammad-ffayyaz/',
   photo: '/images/muhammad-fayyaz.jpg',
   summary:
-    'A creative, technology-oriented professional who combines AI tools, graphic design and business development to build engaging digital content, practical solutions and long-term client relationships — with strong problem-solving, communication and adaptability.',
+    'Business development professional with 3+ years of experience in client outreach, freelance bidding and proposal writing. Combines a computer science background with experience coordinating client requests across technical and creative teams.',
   availability: 'Open to business development and Upwork operations roles',
   /** What the site shows for location: the country only. */
   region: 'Pakistan',
@@ -45,14 +45,10 @@ export const roles: Role[] = [
     end: 'present',
     label: 'Sep 2024 – Present',
     summary:
-      'Manages client communications, identifies business opportunities and executes strategic bidding across freelance platforms.',
+      'Evaluates freelance opportunities, writes tailored proposals and gives clients a consistent point of contact from initial inquiry through delivery.',
     responsibilities: [
-      'Analysed client requirements and developed tailored proposals.',
-      'Executed strategic bidding activities across freelance platforms.',
-      'Coordinated with internal teams to ensure effective project execution.',
-      'Managed client relationships and facilitated clear stakeholder communication.',
-      'Monitored project progress and supported smooth project delivery.',
-      'Focused on business growth, client acquisition and long-term relationships.',
+      'Reviewed listings across freelance platforms to shortlist projects that matched the team’s services.',
+      'Clarified project scope with clients and coordinated follow-up with the delivery team.',
     ],
     tags: ['Upwork bidding', 'Proposals', 'Client acquisition', 'Stakeholder comms', 'Project monitoring'],
   },
@@ -65,14 +61,10 @@ export const roles: Role[] = [
     end: '2024-09',
     label: 'Jan 2023 – Sep 2024',
     summary:
-      'Contributed to business development and creative operations: client communications, outreach and project coordination.',
+      'Coordinated with two teams, creative and technical, to turn client requests into promotional materials and social media content.',
     responsibilities: [
-      'Managed client communications and supported business outreach.',
-      'Coordinated project-related activities.',
-      'Developed marketing materials and designed branded graphics.',
-      'Created social media content to enhance brand visibility.',
-      'Supported promotional campaigns and maintained client engagement.',
-      'Collaborated with creative and technical teams for efficient execution.',
+      'Supported business development campaigns through direct outreach and inquiry follow-up.',
+      'Prepared branded marketing materials for prospective clients and coordinated project tasks.',
     ],
     tags: ['Client relations', 'Outreach', 'Graphic design', 'Social media', 'Campaigns'],
   },
@@ -93,6 +85,26 @@ export const languages = [
   { name: 'Arabic', read: true, write: true, speak: false },
 ];
 
+/** Selected achievements, as in the CV of December 2026. */
+export const achievements: { title: string; text: string }[] = [
+  { title: 'Freelance bidding', text: 'At EurosHub, evaluated freelance opportunities and wrote tailored proposals explaining how the team would meet each client’s requirements.' },
+  { title: 'Client communication', text: 'Gave clients a consistent point of contact from initial inquiry through delivery, relaying their priorities to project teams and reporting progress back to them.' },
+  { title: 'Campaign coordination', text: 'Coordinated with two teams at CEL, creative and technical, to turn client requests into promotional materials and social media content.' },
+];
+
+/** Skills and tools as the CV of December 2026 lists them. */
+export const cvSkills: { title: string; items: string[] }[] = [
+  { title: 'Client acquisition', items: ['Prospecting', 'Opportunity assessment', 'Freelance bidding', 'Proposal writing'] },
+  { title: 'Client relations', items: ['Requirements analysis', 'Inquiry handling', 'Client follow-up', 'Stakeholder communication'] },
+  { title: 'Reporting', items: ['Performance tracking', 'Dashboard creation', 'Data analysis'] },
+];
+export const cvTools: { title: string; items: string[] }[] = [
+  { title: 'Customer relationship management (CRM)', items: ['HubSpot', 'Zoho CRM'] },
+  { title: 'Reporting and proposals', items: ['Microsoft Excel (PivotTables, VLOOKUP)', 'Word', 'PowerPoint'] },
+  { title: 'Meetings and project coordination', items: ['Calendly', 'Google Meet', 'Trello', 'Asana'] },
+];
+
+/** The wider toolset shown in the Tools section (from the earlier, longer CV). */
 export const skillGroups: { title: string; items: string[] }[] = [
   { title: 'Project & IT Management', items: ['Trello', 'Asana', 'Monday.com', 'Notion', 'Zoho CRM', 'HubSpot', 'MS Office', 'Google Workspace', 'Jira'] },
   { title: 'Data & Analytics', items: ['Google Analytics', 'Excel (Pivot Tables, VLOOKUP)', 'Reporting & Dashboards', 'Performance Tracking'] },

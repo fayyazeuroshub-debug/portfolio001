@@ -231,7 +231,7 @@ export function ToolMap() {
   const [cross, setCross] = useState<[number, number] | null>(null);
   const shown = state !== 'wait';
   return (
-    <Sub n="06.1" title="Where each tool earns its place." note="Upwork and tools from the CV, matched to the six services they suit." className="mt-20 md:mt-28">
+    <Sub n="06.1" title="Where each tool earns its place." note="Upwork and everyday tools, matched to the six services they suit." className="mt-20 md:mt-28">
       <div ref={ref} className="border-y border-st-line bg-st-paper">
         <ul className="divide-y divide-st-line lg:hidden">
           {services.map((s, i) => (
