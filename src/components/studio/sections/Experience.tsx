@@ -1,8 +1,9 @@
 'use client';
 
 import { useRef } from 'react';
-import { education, languages, roles } from '@/data/profile';
+import { languages, roles } from '@/data/profile';
 import { BLEED, FRAME, Head, Marks, PAD, Reveal, ramp, usePassProgress } from '../kit';
+import { CareerScale, SkillsAndStudy } from './Details';
 
 /** 07 Experience: an editorial timeline. Dates sit in one column, the line fills as the section scrolls past. */
 export function Experience() {
@@ -54,16 +55,11 @@ export function Experience() {
             ))}
             <li className="grid gap-6 py-10 lg:grid-cols-12 lg:gap-0">
               <Reveal className={`lg:col-span-3 ${PAD}`}>
-                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-st-oxide">[E] Education</p>
-                <p className="mt-2 font-mono text-sm">{education.period}</p>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-st-oxide">[L] Languages</p>
+                <p className="mt-2 font-mono text-sm">Read, written, spoken</p>
               </Reveal>
-              <Reveal delay={80} className={`lg:col-span-4 ${PAD}`}>
-                <h3 className="font-name text-2xl font-extrabold leading-tight tracking-tight">BS Computer Science</h3>
-                <p className="mt-2 text-st-mute">{education.schoolShort}</p>
-              </Reveal>
-              <Reveal delay={160} className={`lg:col-span-5 ${PAD}`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Languages</p>
-                <ul className="mt-3 grid grid-cols-2 gap-px border border-st-line bg-st-line sm:grid-cols-4">
+              <Reveal delay={80} className={`lg:col-span-9 ${PAD}`}>
+                <ul className="grid grid-cols-2 gap-px border border-st-line bg-st-line sm:grid-cols-4">
                   {languages.map((l) => (
                     <li key={l.name} className="bg-st-paper px-3 py-2.5 text-sm">
                       {l.name}
@@ -74,6 +70,10 @@ export function Experience() {
               </Reveal>
             </li>
           </ol>
+          <div className="mt-20 md:mt-28">
+            <CareerScale />
+          </div>
+          <SkillsAndStudy />
         </div>
       </div>
     </section>

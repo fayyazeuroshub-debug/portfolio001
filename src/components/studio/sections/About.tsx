@@ -5,6 +5,7 @@ import { careerLabel, education, languages, profile, roles, upworkLabel } from '
 import { services } from '@/data/studio';
 import { REPORT_PERIOD, reportKpis } from '@/data/report';
 import { FillWords, PixelPortrait } from '../AboutReveal';
+import { Strengths } from './Details';
 import { Cross, FRAME, Label, Marks, MaskWords, PAD, Reveal, Rule, StatusDot, usePassProgress } from '../kit';
 
 const [now, before] = roles;
@@ -102,6 +103,7 @@ export function About() {
             </Reveal>
           </div>
         </div>
+        <div className={PAD}><Strengths /></div>
         <Strip />
       </div>
     </section>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { processSteps } from '@/data/studio';
+import { LeadBoard } from './BidDesk';
 import { BLEED, FRAME, Head, Marks, NAV_H, PAD, Reveal, clamp, ramp, usePinnable, useRunProgress } from '../kit';
 
 const TITLE = 'A daily cadence, in five steps.';
@@ -100,6 +101,20 @@ export function Process() {
               );
             })}
           </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** 04.1: one opportunity followed across the board. */
+export function ProcessDetail() {
+  return (
+    <section aria-label="Pipeline board" className="relative">
+      <div className={`${FRAME} border-t border-st-line`}>
+        <Marks />
+        <div className={`${PAD} py-20 md:py-28`}>
+          <LeadBoard />
         </div>
       </div>
     </section>

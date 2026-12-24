@@ -8,8 +8,8 @@ import { Cases } from '@/components/studio/sections/Cases';
 import { Contact, Footer } from '@/components/studio/sections/Contact';
 import { Experience } from '@/components/studio/sections/Experience';
 import { Overview } from '@/components/studio/sections/Overview';
-import { Process } from '@/components/studio/sections/Process';
-import { Services, Statement } from '@/components/studio/sections/Services';
+import { Process, ProcessDetail } from '@/components/studio/sections/Process';
+import { ServiceDetail, Services, Statement } from '@/components/studio/sections/Services';
 import { Tools } from '@/components/studio/sections/Tools';
 import { profile } from '@/data/profile';
 import { site, siteUrl } from '@/data/site';
@@ -43,8 +43,10 @@ export default function Home() {
         <StudioHero />
         <About />
         <Services />
+        <ServiceDetail />
         <Statement />
         <Process />
+        <ProcessDetail />
         <Overview />
         <Tools />
         <Experience />

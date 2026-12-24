@@ -11,6 +11,8 @@ const pick = (names: string[]) =>
     return g ? [{ name: n, group: g.title }] : [];
   });
 
+import { ToolMap } from './BidDesk';
+
 const UPWORK = 'Bids and client threads';
 
 /** Three rows, by the kind of work: running the pipeline, talking and measuring, writing and making. */
@@ -58,6 +60,7 @@ export function Tools() {
               </Reveal>
             ))}
           </dl>
+          <ToolMap />
         </div>
       </div>
     </section>

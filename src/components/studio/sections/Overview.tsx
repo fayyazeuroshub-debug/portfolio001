@@ -5,6 +5,7 @@ import { placeholders } from '@/data/studio';
 import { dailyLog, dailyTotals, focusAreas, REPORT_PERIOD, reportKpis } from '@/data/report';
 import { BarChart, HBars, Legend, LineChart } from '../../charts/Charts';
 import { BLEED, Count, FRAME, Head, Marks, PAD, Reveal, useEnter } from '../kit';
+import { LogReading } from './Details';
 
 const KPI_KEYS = ['bids', 'followups', 'leads', 'profiles', 'eod'] as const;
 const SERIES = [
@@ -148,6 +149,7 @@ export function Overview() {
               ))}
             </ul>
           </div>
+          <LogReading />
         </div>
       </div>
     </section>

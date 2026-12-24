@@ -177,6 +177,28 @@ html.has-cursor select {
 .svc-card:hover .iso-ic polygon:nth-child(2),
 .svc-card:focus-visible .iso-ic polygon:nth-child(2) { fill: #1f5a43; }
 
+/* Service diagrams: each part arrives once and rests on the finished drawing. */
+.fig .fig-draw { stroke-dasharray: 1; animation: fig-draw 0.7s cubic-bezier(.4, 0, .2, 1) backwards; }
+.fig .fig-pop { animation: fig-pop 0.45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.fig .fig-wide { animation: fig-wide 0.7s cubic-bezier(.2, .8, .2, 1) backwards; transform-origin: 124px 0; }
+.fig .fig-scan { animation: fig-scan 1.9s linear backwards; }
+.fig .fig-stage { animation: fig-stage 3s cubic-bezier(.6, 0, .2, 1) backwards; }
+.fig .fig-pass { animation: fig-pass 1.8s ease-in-out 3; }
+.fig .fig-pass--b { animation-direction: reverse; animation-delay: .9s; }
+@keyframes fig-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fig-pop { from { opacity: 0; transform: translateY(6px); } }
+@keyframes fig-wide { from { transform: scaleX(0); } }
+@keyframes fig-scan { from { transform: translateX(-392px); } }
+@keyframes fig-stage { 0%, 12% { transform: translateX(-294px); } 32%, 44% { transform: translateX(-196px); } 64%, 76% { transform: translateX(-98px); } 100% { transform: none; } }
+@keyframes fig-pass { from { transform: translateX(-26px); } to { transform: translateX(34px); } }
+/* The lead on the board: --i is its stage. Rows on small screens, columns on large ones. */
+.lead-card { top: 0; transform: translateY(calc(var(--i) * 116px + 40px)); transition: transform 0.8s cubic-bezier(.2, .8, .2, 1); }
+@media (min-width: 1024px) { .lead-card { transform: translate(calc(var(--i) * 100%), 46px); } }
+@media (prefers-reduced-motion: reduce) {
+  .fig * { animation: none !important; }
+  .lead-card { transition: none; }
+}
+
 /* The hero's pin is sized here, not after scripts run, so About never moves while the page loads (PIN_QUERY in StudioHero). */
 @media (min-width: 1024px) and (min-height: 560px) {
   .hero-pin { height: calc(340svh - var(--nav-h)); }

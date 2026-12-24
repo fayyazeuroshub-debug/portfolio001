@@ -5,7 +5,9 @@ import { profile } from '@/data/profile';
 import { SECTIONS } from '@/data/studio';
 import { REPORT_PERIOD } from '@/data/report';
 import { CAR_CREDIT } from '@/data/carModel';
+import { DESK_MODEL_CREDITS } from '@/data/deskModels';
 import { ContactForm } from '../../ContactForm';
+import { FirstMessage } from './Details';
 import { DotText } from '../DotText';
 import { BLEED, Cross, FRAME, Label, Marks, MaskWords, PAD, Reveal, Rule } from '../kit';
 
@@ -86,6 +88,7 @@ export function Contact() {
               <ContactForm dark studio />
             </Reveal>
           </div>
+          <FirstMessage />
         </div>
       </div>
     </section>
@@ -169,6 +172,23 @@ export function Footer() {
             <a href="#top" className="text-st-ink hover:text-st-oxide">
               Back to top ↑
             </a>
+            <p className="basis-full normal-case tracking-normal">
+              Desk models, recoloured and split into parts:{' '}
+              {DESK_MODEL_CREDITS.map((c, i) => (
+                <span key={c.part}>
+                  {i > 0 && ' · '}
+                  {c.part}{' '}
+                  <a href={c.source} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-st-ink">
+                    “{c.title}”
+                  </a>{' '}
+                  by {c.author}
+                </span>
+              ))}
+              {' · '}
+              <a href={CAR_CREDIT.licenseUrl} target="_blank" rel="noopener noreferrer license" className="underline underline-offset-2 hover:text-st-ink">
+                CC BY 4.0
+              </a>
+            </p>
           </div>
         </div>
       </div>

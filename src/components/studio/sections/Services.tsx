@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { services } from '@/data/studio';
 import { BLEED, Cross, FRAME, Label, Marks, PAD, Reveal, ramp, smooth, usePinnable, useRunProgress } from '../kit';
 import { PixelHeading } from '../PixelHeading';
+import { BidChecks, ProposalAnatomy } from './BidDesk';
 import { IsoIcon } from './IsoIcons';
 import { ServiceSheet } from './ServiceSheet';
 
@@ -191,6 +192,21 @@ function Cards({ className = '', k, onOpen }: { className?: string; k?: (i: numb
         );
       })}
     </ul>
+  );
+}
+
+/** 03.1 and 03.2: the detail behind the cards. */
+export function ServiceDetail() {
+  return (
+    <section aria-label="Services in detail" className="relative">
+      <div className={`${FRAME} border-t border-st-line`}>
+        <Marks />
+        <div className={`${PAD} py-20 md:py-28`}>
+          <BidChecks />
+          <ProposalAnatomy />
+        </div>
+      </div>
+    </section>
   );
 }
 

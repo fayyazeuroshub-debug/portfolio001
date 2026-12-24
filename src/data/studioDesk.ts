@@ -22,7 +22,7 @@ export const OS_APPS: { id: OsApp; n: string; label: string; blurb: string; glyp
 /** Panels that open on the desk itself (not in Dealflow OS). */
 export type DeskPanelId = 'books' | 'papers' | 'keys';
 
-export type DeskTarget = OsApp | DeskPanelId | 'home' | 'lamp' | 'drawer-top' | 'drawer-bottom' | 'car';
+export type DeskTarget = OsApp | DeskPanelId | 'home' | 'lamp' | 'drawer-top' | 'drawer-bottom' | 'drawer-low' | 'car';
 
 export type DeskObject = {
   id: string;
@@ -40,6 +40,7 @@ export type DeskObject = {
 export const DESK_PEEK: Record<string, string> = {
   monitor: 'Portfolio overview · EurosHub, Sep 2024 – Present',
   lamp: 'Lamp',
+  spares: 'Spare stationery',
   calendar: 'Report · 15–27 Aug 2026 · 59 bids, 160+ follow-ups',
   map: 'Services · lead research to follow-up',
   folio: 'Process · from job post to client conversation',
@@ -50,7 +51,8 @@ export const DESK_PEEK: Record<string, string> = {
   papers: 'Bidding log · 760 bids, 20 Jan – 1 Oct 2026',
   car: 'Toy car · drag along its lane, or ← → Home End',
   'drawer-top': 'Top drawer · the CV folder',
-  'drawer-bottom': 'Bottom drawer · the case files',
+  'drawer-bottom': 'Middle drawer · the case files',
+  'drawer-low': 'Bottom drawer · spare stationery',
   cv: 'CV folder · experience, skills, download',
   casefiles: 'Case files · work with its evidence',
 };
@@ -68,7 +70,8 @@ export const DESK_OBJECTS: DeskObject[] = [
   { id: 'papers', key: 'L', name: 'Pipeline papers', action: 'Read the dated bidding results', target: 'papers' },
   { id: 'car', key: 'M', name: 'Toy car', action: 'Drag it along the desk, or use the arrow keys, Home and End', target: 'car' },
   { id: 'drawer-top', key: 'I', name: 'Top drawer', action: 'Open or close the top drawer', target: 'drawer-top' },
-  { id: 'drawer-bottom', key: 'J', name: 'Bottom drawer', action: 'Open or close the bottom drawer', target: 'drawer-bottom' },
+  { id: 'drawer-bottom', key: 'J', name: 'Middle drawer', action: 'Open or close the middle drawer', target: 'drawer-bottom' },
+  { id: 'drawer-low', key: 'N', name: 'Bottom drawer', action: 'Open or close the bottom drawer', target: 'drawer-low' },
   { id: 'cv', key: 'I1', name: 'CV folder', action: 'Open the CV', target: 'cv', inside: 'drawer-top' },
   { id: 'casefiles', key: 'J1', name: 'Case files', action: 'Open the case files', target: 'cases', inside: 'drawer-bottom' },
 ];

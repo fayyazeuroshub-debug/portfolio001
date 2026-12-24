@@ -3,6 +3,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { cases, type Basis } from '@/data/studio';
 import { BLEED, FRAME, Head, Marks, PAD, Reveal } from '../kit';
+import { CaseDays } from './Details';
 
 const BASIS: Record<Basis, string> = { verified: '● Verified report', cv: '● From CV', placeholder: '◌ Placeholder' };
 
@@ -86,6 +87,8 @@ export function Cases() {
                           </div>
                         ))}
                       </div>
+                      {c.id === 'sprint' && <CaseDays k="bids" on={on} />}
+                      {c.id === 'followups' && <CaseDays k="followUps" on={on} />}
                       <div className={`flex flex-wrap gap-1.5 pb-8 lg:hidden ${PAD}`}>
                         <span className="border border-st-ink/25 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em]">{BASIS[c.basis]}</span>
                         {c.tags.map((t) => (

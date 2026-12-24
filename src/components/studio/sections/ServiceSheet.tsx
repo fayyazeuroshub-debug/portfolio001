@@ -4,6 +4,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { services } from '@/data/studio';
 import { prefersReduced } from '../motion';
+import { ServiceFigure } from './ServiceFigure';
 import { IsoIcon } from './IsoIcons';
 
 /** One service, opened as a sheet over the page. Arrow keys turn to the next one; Esc, Close or the backdrop closes it. */
@@ -68,7 +69,10 @@ export function ServiceSheet({ i, onTurn, onClose }: { i: number; onTurn: (i: nu
               {s.title}
             </h3>
             <p className="mt-4 max-w-[46ch] text-[15px] leading-relaxed text-st-mute">{s.text}</p>
-            <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">What it covers</p>
+            <div key={i} className="mt-6">
+              <ServiceFigure i={i} />
+            </div>
+            <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">What it covers</p>
             <ol className="mt-3 border-t border-st-line">
               {s.points.map((pt, k) => (
                 <li key={pt} className="flex items-baseline gap-4 border-b border-st-line py-3 text-[15px] font-medium">

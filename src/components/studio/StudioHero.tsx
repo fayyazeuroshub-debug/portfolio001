@@ -14,6 +14,8 @@ import type { OsView } from './StudioOS';
 
 const StudioOS = dynamic(() => import('./StudioOS').then((m) => m.StudioOS), { ssr: false });
 
+/** Names on the desk keyboard for the browser's key names. */
+const KEY_NAMES: Record<string, string> = { ' ': 'Space', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', Escape: 'Esc', Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt', CapsLock: 'Caps', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down' };
 const LAMP_KEY = 'studio:lamp';
 const PIN_QUERY = '(min-width: 1024px) and (min-height: 560px)';
 const STAGES = [
@@ -29,7 +31,8 @@ const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-type DrawerId = 'drawer-top' | 'drawer-bottom';
+type DrawerId = 'drawer-top' | 'drawer-bottom' | 'drawer-low';
+const INSIDE: Record<DrawerId, string> = { 'drawer-top': 'the CV folder', 'drawer-bottom': 'the case files', 'drawer-low': 'spare stationery' };
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -75,6 +78,7 @@ export function StudioHero() {
 
   const openTop = useTween(drawer === 'drawer-top' ? 1 : 0, 520);
   const openBottom = useTween(drawer === 'drawer-bottom' ? 1 : 0, 520);
+  const openLow = useTween(drawer === 'drawer-low' ? 1 : 0, 520);
   const lamp = useTween(lampOn ? 1 : 0, 650);
 
   // Start the staggered entrance when the drawing first comes into view.
@@ -254,10 +258,10 @@ export function StudioHero() {
       } catch {}
       return;
     }
-    if (obj.target === 'drawer-top' || obj.target === 'drawer-bottom') {
+    if (obj.target === 'drawer-top' || obj.target === 'drawer-bottom' || obj.target === 'drawer-low') {
       const next = drawer === obj.target ? null : obj.target;
       setDrawer(next);
-      setAnnounce(next ? `${obj.name} open. Inside: ${next === 'drawer-top' ? 'the CV folder' : 'the case files'}.` : `${obj.name} closed.`);
+      setAnnounce(next ? `${obj.name} open. Inside: ${INSIDE[next]}.` : `${obj.name} closed.`);
       return;
     }
     opener.current = el;
@@ -283,7 +287,7 @@ export function StudioHero() {
   };
 
   // Desk keys: only while focus is inside this section, never in a text field, and not with the OS open.
-  const keyLabel = (k: string) => (k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : null);
+  const keyLabel = (k: string) => (k.length === 1 && k !== ' ' ? k.toUpperCase() : KEY_NAMES[k] ?? (/^F\d+$/.test(k) ? k : null));
   const onSectionKeyUp = (e: React.KeyboardEvent<HTMLElement>) => {
     const k = keyLabel(e.key);
     if (k) setKeyEvent((v) => ({ key: k, down: false, n: (v?.n ?? 0) + 1 }));
@@ -412,12 +416,14 @@ export function StudioHero() {
                     stage={stage}
                     openTop={openTop}
                     openBottom={openBottom}
+                    openLow={openLow}
                     lamp={lamp}
                     lampOn={lampOn}
                     drawer={drawer}
                     active={active}
                     onActive={setActive}
                     onActivate={activate}
+                    onAnnounce={setAnnounce}
                     carX={carX}
                     carGoal={carTarget}
                     onCarMove={setCarX}
@@ -440,7 +446,7 @@ export function StudioHero() {
                       <button
                         type="button"
                         onClick={(e) => activate(o, e.currentTarget)}
-                        aria-pressed={o.target === 'lamp' ? lampOn : o.target === 'drawer-top' || o.target === 'drawer-bottom' ? drawer === o.target : undefined}
+                        aria-pressed={o.target === 'lamp' ? lampOn : o.target.startsWith('drawer') ? drawer === o.target : undefined}
                         className="border border-st-ink/20 bg-st-paper px-2.5 py-1.5 text-xs transition hover:border-st-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-st-oxide aria-pressed:bg-st-ink aria-pressed:text-st-paper"
                       >
                         <span className="mr-1 font-mono text-[10px] text-st-oxide">{o.key}</span>
