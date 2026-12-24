@@ -70,11 +70,11 @@ export function Services() {
   const leave = ramp(p, 0.09, 0.33);
   const rise = smooth(p, 0.1, 0.32);
   const open = smooth(p, 0.34, 0.5);
-  const away = smooth(p, 0.57, 0.69);
-  const cardsK = (i: number) => smooth(p, 0.6 + i * 0.035, 0.74 + i * 0.035);
+  const away = smooth(p, 0.7, 0.84);
+  const cardsK = (i: number) => smooth(p, 0.51 + i * 0.05, 0.68 + i * 0.05);
 
   return (
-    <section id="services" ref={ref} aria-labelledby="services-title" className="relative h-[calc(400svh-56px)]">
+    <section id="services" ref={ref} aria-labelledby="services-title" className="relative h-[calc(450svh-56px)]">
       <div className={`${FRAME} sticky top-[56px] h-[calc(100svh-56px)] overflow-hidden border-t border-st-line`}>
         <Marks />
         <div className={`absolute inset-x-0 top-0 z-[1] ${PAD} pt-16 [@media(max-height:800px)]:pt-10`} style={{ visibility: leave >= 1 ? 'hidden' : undefined }}>
@@ -93,7 +93,7 @@ export function Services() {
           Scroll to open the file ↓
         </p>
 
-        <div className="absolute inset-0" style={{ visibility: away > 0.1 ? undefined : 'hidden' }}>
+        <div className="absolute inset-0" style={{ visibility: p > 0.5 ? undefined : 'hidden' }}>
           <Cards k={cardsK} onOpen={openSheet} />
         </div>
       </div>
@@ -104,7 +104,7 @@ export function Services() {
 
 /** The folder: a back with a tab, an index sheet on the left, a scope sheet on the right, and a cover hinged on the left. */
 function Folder({ open, p }: { open: number; p: number }) {
-  const lit = Math.floor(ramp(p, 0.42, 0.55) * services.length + 0.0001);
+  const lit = Math.floor(ramp(p, 0.38, 0.5) * services.length + 0.0001);
   return (
     <div className="relative h-[min(46vh,380px)] w-[min(78vw,720px)] [transform-style:preserve-3d]">
       {/* tab */}
@@ -136,7 +136,7 @@ function Folder({ open, p }: { open: number; p: number }) {
       </div>
       {/* cover */}
       <div
-        className="absolute inset-0 origin-left border border-st-line bg-[#E9E4DA] [backface-visibility:hidden] [transform-style:preserve-3d]"
+        className="absolute inset-0 origin-left border border-st-line bg-st-sand [backface-visibility:hidden] [transform-style:preserve-3d]"
         style={{ transform: `rotateY(${(-170 * open).toFixed(2)}deg)`, boxShadow: `${(-30 * open).toFixed(0)}px 20px 40px -20px rgba(27,29,26,${(0.25 * open).toFixed(2)})` }}
       >
         <div className="absolute left-8 top-10 w-[58%] border border-st-line bg-st-paper px-5 py-4">
@@ -159,7 +159,7 @@ function Cards({ className = '', k, onOpen }: { className?: string; k?: (i: numb
         aria-haspopup="dialog"
         onClick={(e) => onOpen(i, e.currentTarget)}
         data-cursor="Open"
-        className={`svc-card group relative flex h-full w-full flex-col justify-between gap-6 bg-st-paper px-4 py-5 text-left transition-colors duration-300 hover:bg-[#EFEADF] focus-visible:z-[1] focus-visible:bg-[#EFEADF] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-st-oxide sm:px-6 md:py-6 lg:px-8 ${k ? '' : 'min-h-[285px]'}`}
+        className={`svc-card group relative flex h-full w-full flex-col justify-between gap-6 bg-st-paper px-4 py-5 text-left transition-colors duration-300 hover:bg-st-sand/60 focus-visible:z-[1] focus-visible:bg-st-sand/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-st-oxide sm:px-6 md:py-6 lg:px-8 ${k ? '' : 'min-h-[285px]'}`}
       >
         <span className="flex w-full items-center justify-between font-mono text-[11px] uppercase tracking-[0.16em] text-st-mute">
           <span className="text-st-oxide">[{String(i + 1).padStart(2, '0')}]</span>
@@ -176,7 +176,7 @@ function Cards({ className = '', k, onOpen }: { className?: string; k?: (i: numb
     );
   };
   return (
-    <ul className={`grid gap-px bg-st-line ${k ? 'h-full grid-cols-3 grid-rows-2' : 'border-y border-st-line sm:grid-cols-2 lg:grid-cols-3'} ${className}`} style={k ? { backgroundColor: `rgb(215 209 198 / ${k(3).toFixed(3)})` } : undefined}>
+    <ul className={`grid cells ${k ? 'h-full grid-cols-3 grid-rows-2' : 'border-y border-st-line sm:grid-cols-2 lg:grid-cols-3'} ${className}`} >
       {services.map((s, i) => {
         if (!k)
           return (
@@ -185,8 +185,10 @@ function Cards({ className = '', k, onOpen }: { className?: string; k?: (i: numb
             </Reveal>
           );
         const v = k(i);
+        // From the sheet inside the folder to its own cell: small and tilted at first, settling flat.
+        const dx = (1.36 - (i % 3)) * (1 - v) * 100, dy = (0.5 - Math.floor(i / 3)) * (1 - v) * 100;
         return (
-          <li key={s.title} className="min-h-0 bg-st-paper" style={{ opacity: v, transform: `translateY(${((1 - v) * 56).toFixed(1)}px)`, clipPath: v < 1 ? `inset(0 0 ${((1 - v) * 60).toFixed(1)}% 0)` : undefined }}>
+          <li key={s.title} className="min-h-0 bg-st-paper" style={{ zIndex: v < 1 ? i + 1 : undefined, position: 'relative', visibility: v <= 0 ? 'hidden' : undefined, opacity: ramp(v, 0, 0.12), transform: v < 1 ? `translate(${dx.toFixed(2)}%, ${dy.toFixed(2)}%) scale(${(0.4 + 0.6 * v).toFixed(3)}) rotate(${((1 - v) * (i % 2 ? -7 : 5)).toFixed(2)}deg)` : undefined }}>
             {face(i)}
           </li>
         );
@@ -228,11 +230,20 @@ export function Statement() {
             <div key={i} className="origin-top border-r border-st-line/60 last:border-r-0" style={pin ? { transform: `scaleY(${smooth(p, i * 0.03, 0.2 + i * 0.03).toFixed(3)})` } : undefined} />
           ))}
         </div>
+        {/* Ledger lines across, each with the part of the work it stands for. */}
+        {['Research', 'Qualify', 'Propose', 'Follow up'].map((t, i) => (
+          <div key={t} aria-hidden className="pointer-events-none absolute inset-x-0" style={{ top: `${[9, 21, 79, 91][i]}%` }}>
+            <span className={`absolute bottom-1 left-2 font-mono text-[9px] uppercase tracking-[0.14em] text-st-mute`} style={{ opacity: pin ? smooth(p, 0.1 + i * 0.04, 0.24 + i * 0.04) : 1 }}>
+              {String(i + 1).padStart(2, '0')} {t}
+            </span>
+            <span className={`block h-px bg-st-line ${i % 2 ? 'origin-right' : 'origin-left'}`} style={pin ? { transform: `scaleX(${smooth(p, 0.02 + i * 0.05, 0.3 + i * 0.05).toFixed(3)})` } : undefined} />
+          </div>
+        ))}
         <Cross className="left-1/2 top-0" />
         <div className={`relative flex h-full flex-col items-center justify-center ${PAD} py-24 text-center`}>
           <p className="max-w-[17ch] font-name text-[clamp(2.2rem,6vw,5.8rem)] font-extrabold leading-[1] tracking-[-0.04em]">
             {words.map((w, i) => (
-              <span key={i} style={{ color: `rgb(27 29 26 / ${(0.16 + 0.84 * Math.min(1, Math.max(0, fill - i))).toFixed(3)})` }}>
+              <span key={i} style={{ color: `rgb(var(--st-ink) / ${(0.16 + 0.84 * Math.min(1, Math.max(0, fill - i))).toFixed(3)})` }}>
                 {w}
                 {i < words.length - 1 ? ' ' : ''}
               </span>

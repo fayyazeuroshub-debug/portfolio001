@@ -81,7 +81,7 @@ export function Contact() {
                 ))}
               </ul>
             </div>
-            <Reveal delay={100} className={`dark-surface bg-st-ink py-8 text-st-paper lg:col-span-7 lg:py-10 ${PAD}`}>
+            <Reveal delay={100} className={`dark-surface keep-dark bg-st-ink py-8 text-st-paper lg:col-span-7 lg:py-10 ${PAD}`}>
               <p className="mb-6 font-mono text-[11px] uppercase tracking-[0.16em] text-st-paper/60">
                 <span className="text-st-oxide-light">●</span> Send a message
               </p>
@@ -116,7 +116,7 @@ export function Footer() {
             </p>
             <p className="pb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-st-mute">Business development · Upwork operations</p>
           </div>
-          <div className={`mt-12 grid gap-px border-y border-st-line bg-st-line md:grid-cols-3 ${BLEED}`}>
+          <div className={`mt-12 grid cells border-y border-st-line md:grid-cols-3 ${BLEED}`}>
             <nav aria-label="Footer" className={`bg-st-bg py-5 ${PAD}`}>
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Index</p>
               <ol className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2">

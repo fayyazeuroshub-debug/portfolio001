@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { languages, roles } from '@/data/profile';
 import { BLEED, FRAME, Head, Marks, PAD, Reveal, ramp, usePassProgress } from '../kit';
+import { FillWords } from '../AboutReveal';
 import { CareerScale, SkillsAndStudy } from './Details';
 
 /** 07 Experience: an editorial timeline. Dates sit in one column, the line fills as the section scrolls past. */
@@ -15,7 +16,7 @@ export function Experience() {
       <div className={`${FRAME} border-t border-st-line`}>
         <Marks />
         <div className={`${PAD} py-20 md:py-28`}>
-          <Head id="experience" n="07" label="Experience" title="Where the work was done." intro="Two roles since January 2023: business development at EurosHub, and business development with graphic design at CEL. From the CV." />
+          <Head id="experience" n="07" label="Experience" title="Where the work was done." intro={<FillWords className="text-[17px] font-medium leading-[1.45] text-st-ink lg:text-lg" text="Two roles since January 2023: business development at EurosHub, and business development with graphic design at CEL. From the CV." />} />
 
           <ol ref={ref} className={`relative mt-14 border-t border-st-line ${BLEED}`}>
             {roles.map((r, i) => (
@@ -59,7 +60,7 @@ export function Experience() {
                 <p className="mt-2 font-mono text-sm">Read, written, spoken</p>
               </Reveal>
               <Reveal delay={80} className={`lg:col-span-9 ${PAD}`}>
-                <ul className="grid grid-cols-2 gap-px border border-st-line bg-st-line sm:grid-cols-4">
+                <ul className="grid grid-cols-2 cells border border-st-line sm:grid-cols-4">
                   {languages.map((l) => (
                     <li key={l.name} className="bg-st-paper px-3 py-2.5 text-sm">
                       {l.name}

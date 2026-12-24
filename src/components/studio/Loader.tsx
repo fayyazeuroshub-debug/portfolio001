@@ -165,13 +165,15 @@ function dissolve(el: HTMLElement, canvas: HTMLCanvasElement | null, raf: (id: n
   const r = grid.getBoundingClientRect();
   const unit = r.width / (parseFloat(getComputedStyle(grid).getPropertyValue('--n')) || 48);
   const size = unit * 2;
-  g.fillStyle = '#F2EFE8';
+  const css = getComputedStyle(document.documentElement);
+  const tone = (n: string, a = '1') => `rgb(${css.getPropertyValue(`--st-${n}`).trim()} / ${a})`;
+  g.fillStyle = tone('bg');
   g.fillRect(0, 0, w, h);
-  g.fillStyle = 'rgba(27,29,26,0.05)';
+  g.fillStyle = tone('ink', '0.05');
   for (let x = r.left; x <= r.right + 1; x += unit) g.fillRect(x, r.top, 1, h - r.top);
   for (let y = r.top; y < h; y += unit) g.fillRect(r.left, y, r.width, 1);
   // The frame, the header rule and (large screens) the column divider, where the page has them.
-  g.fillStyle = '#D7D1C6';
+  g.fillStyle = tone('line');
   g.fillRect(r.left - 1, 0, 1, h);
   g.fillRect(r.right, 0, 1, h);
   g.fillRect(r.left, r.top - 1, r.width, 1);
@@ -230,8 +232,8 @@ const SHAPES = [
 /** Each outline draws itself, back to front. */
 const Desk = memo(function Desk({ box }: { box: Box }) {
   return (
-    <svg viewBox={box.view} preserveAspectRatio="xMidYMid meet" className="mf-loader-desk fixed" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} fill="#F2EFE8" stroke="#1B1D1A" strokeWidth={1} strokeLinejoin="round">
-      <polygon points={[P(-12, -14, 0), P(186, -14, 0), P(186, 104, 0), P(-12, 104, 0)].join(' ')} fill="none" stroke="rgba(27,29,26,.3)" strokeDasharray="5 6" />
+    <svg viewBox={box.view} preserveAspectRatio="xMidYMid meet" className="mf-loader-desk fixed" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} fill="rgb(var(--st-bg))" stroke="rgb(var(--st-ink))" strokeWidth={1} strokeLinejoin="round">
+      <polygon points={[P(-12, -14, 0), P(186, -14, 0), P(186, 104, 0), P(-12, 104, 0)].join(' ')} fill="none" stroke="rgb(var(--st-ink) / .3)" strokeDasharray="5 6" />
       {SHAPES.map(([x0, x1, y0, y1, z0, z1], i) =>
         [
           [P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0), P(x1, y0, z0)],

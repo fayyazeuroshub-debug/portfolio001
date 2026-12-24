@@ -140,7 +140,7 @@ export function FillWords({ text, className = '' }: { text: string; className?: 
   return (
     <p ref={ref} className={className}>
       {words.map((w, i) => (
-        <span key={i} className="transition-colors duration-300" style={{ color: i < lit ? undefined : 'rgb(27 29 26 / 0.22)' }}>
+        <span key={i} className="transition-colors duration-300" style={{ color: i < lit ? undefined : 'rgb(var(--st-ink) / 0.22)' }}>
           {w}
           {i < words.length - 1 ? ' ' : ''}
         </span>

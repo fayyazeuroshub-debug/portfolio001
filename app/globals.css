@@ -2,6 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Site colours as RGB triplets, so tints work. [data-night] on <html> swaps them; .keep-day holds a part in day colours. */
+:root,
+.keep-day {
+  --st-bg: 242 239 232;
+  --st-paper: 249 247 242;
+  --st-stone: 227 222 212;
+  --st-sand: 233 228 218;
+  --st-line: 215 209 198;
+  --st-ink: 27 29 26;
+  --st-ink2: 38 41 37;
+  --st-mute: 93 94 87;
+  --st-oxide: 31 90 67;
+  --st-oxide-light: 141 187 165;
+}
+html[data-night] {
+  color-scheme: dark;
+  --st-bg: 20 23 20;
+  --st-paper: 27 31 27;
+  --st-stone: 43 49 43;
+  --st-sand: 37 43 37;
+  --st-line: 55 62 54;
+  --st-ink: 236 232 222;
+  --st-ink2: 220 216 206;
+  --st-mute: 166 167 157;
+  --st-oxide: 118 190 156;
+  --ink: #ece8de;
+  --muted: #a6a79d;
+  --grid: rgba(236, 232, 222, 0.1);
+  --axis: #a6a79d;
+  --tip-bg: #ece8de;
+  --tip-ink: #141714;
+  --paper-ring: #1b1f1b;
+}
+/* The message panel stays dark in both. */
+[data-night] .keep-dark { --st-ink: 11 13 11; --st-paper: 249 247 242; }
+/* Day to night opens as a circle from the switch (set in StudioHeader). */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* Ruled grids: each cell draws its own hairline, so nothing shows where a cell has not arrived yet. */
+.cells { gap: 1px; }
+.cells > * { box-shadow: 0 0 0 1px rgb(var(--st-line)); }
+
 :root {
   --ivory: #f6f1e7;
   --paper: #fbf8f2;
@@ -175,7 +218,7 @@ html.has-cursor select {
 /* Service cards: one side of the line illustration takes the site green on hover and focus. */
 .iso-ic polygon { transition: fill 0.35s ease; }
 .svc-card:hover .iso-ic polygon:nth-child(2),
-.svc-card:focus-visible .iso-ic polygon:nth-child(2) { fill: #1f5a43; }
+.svc-card:focus-visible .iso-ic polygon:nth-child(2) { fill: rgb(var(--st-oxide)); }
 
 /* Service diagrams: each part arrives once and rests on the finished drawing. */
 .fig .fig-draw { stroke-dasharray: 1; animation: fig-draw 0.7s cubic-bezier(.4, 0, .2, 1) backwards; }
@@ -227,7 +270,7 @@ body:has(.mf-loader.is-run:not(.is-done)) .hero-rise { animation-play-state: pau
 /* Availability indicator: a soft halo that breathes out from a steady dot. */
 .status-dot { position: relative; display: inline-flex; width: 7px; height: 7px; flex: none; }
 .status-dot::before,
-.status-dot::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: #1f5a43; }
+.status-dot::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: rgb(var(--st-oxide)); }
 .status-dot::before { animation: status-halo 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite; opacity: 0; }
 .status-dot::after { animation: status-core 2.6s ease-in-out infinite; }
 .status-dot--light::before,
@@ -251,8 +294,8 @@ body:has(.mf-loader.is-run:not(.is-done)) .hero-rise { animation-play-state: pau
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgb(27 29 26 / 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(27 29 26 / 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgb(var(--st-ink) / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--st-ink) / 0.05) 1px, transparent 1px);
   background-size: calc(100cqw / var(--n)) calc(100cqw / var(--n));
 }
 @media (min-width: 640px) { .fine-grid { --n: 24; } }

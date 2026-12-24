@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { SECTIONS, type SectionId } from '@/data/studio';
 import { Monogram } from './Monogram';
 import { StatusDot } from './kit';
+import { prefersReduced } from './motion';
 
 /** Tracks which section is under the reading line, and keeps the address bar on that section's URL (#services, …)
  *  so the current place can be copied and shared. replaceState: no extra history entries while scrolling. */
@@ -42,6 +43,54 @@ function useCurrentSection() {
   }, []);
 
   return current;
+}
+
+/** Day or night colours, remembered on this device. The change opens as a circle from the switch where the browser can. */
+function NightSwitch({ className = '' }: { className?: string }) {
+  const [night, setNight] = useState(false);
+  useEffect(() => {
+    const sync = () => setNight('night' in document.documentElement.dataset);
+    sync();
+    window.addEventListener('mf:night', sync);
+    return () => window.removeEventListener('mf:night', sync);
+  }, []);
+  const flip = (e: MouseEvent<HTMLButtonElement>) => {
+    const root = document.documentElement;
+    const next = !('night' in root.dataset);
+    const apply = () => {
+      if (next) root.dataset.night = '';
+      else delete root.dataset.night;
+      try {
+        localStorage.setItem('mf:night', next ? '1' : '0');
+      } catch {}
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next ? '#141714' : '#f2efe8');
+      window.dispatchEvent(new Event('mf:night'));
+    };
+    const doc = document as Document & { startViewTransition?: (f: () => void) => { ready: Promise<void> } };
+    if (!doc.startViewTransition || prefersReduced()) return apply();
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    doc
+      .startViewTransition(apply)
+      .ready.then(() => root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] }, { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }))
+      .catch(() => {});
+  };
+  return (
+    <button
+      type="button"
+      aria-pressed={night}
+      aria-label="Night colours"
+      onClick={flip}
+      className={`flex-none items-center gap-2 border-l border-st-line px-3.5 font-mono text-[11.5px] uppercase tracking-[0.08em] transition-colors duration-300 hover:bg-st-paper focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-st-oxide ${className}`}
+    >
+      {/* A square sun whose shade slides across it. */}
+      <span aria-hidden className="relative block h-3.5 w-3.5 overflow-hidden border border-current">
+        <span className="absolute inset-0 bg-st-oxide transition-transform duration-500 ease-out" style={{ transform: `translateX(${night ? 0 : -50}%)` }} />
+      </span>
+      <span aria-hidden className="hidden min-w-[5ch] text-left 2xl:inline">{night ? 'Night' : 'Day'}</span>
+    </button>
+  );
 }
 
 const NAV = SECTIONS.filter((s) => s.id !== 'contact');
@@ -137,10 +186,11 @@ export function StudioHeader() {
           </ol>
         </nav>
 
+        <NightSwitch className="hidden lg:flex" />
         <a
           href="#contact"
           aria-current={current === 'contact' ? 'location' : undefined}
-          className={`ml-auto hidden flex-none items-center gap-2.5 border-l border-st-line px-5 font-mono text-[11.5px] uppercase tracking-[0.08em] transition-colors duration-300 hover:bg-st-ink hover:text-st-paper focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-st-oxide lg:flex xl:px-6 ${current === 'contact' ? 'bg-st-ink text-st-paper' : ''}`}
+          className={`hidden flex-none items-center gap-2.5 border-l border-st-line px-5 font-mono text-[11.5px] uppercase tracking-[0.08em] transition-colors duration-300 hover:bg-st-ink hover:text-st-paper focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-st-oxide lg:flex xl:px-6 ${current === 'contact' ? 'bg-st-ink text-st-paper' : ''}`}
         >
           <StatusDot light={current === 'contact'} />
           Let’s talk
@@ -153,6 +203,7 @@ export function StudioHeader() {
               <span className="text-st-oxide">{cur.n}</span> {cur.label}
             </span>
           )}
+          <NightSwitch className="flex h-full" />
           <button
             ref={menuBtn}
             type="button"

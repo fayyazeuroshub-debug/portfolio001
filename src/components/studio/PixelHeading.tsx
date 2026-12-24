@@ -4,14 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { clamp, ramp, useEnter } from './kit';
 
 const CELL = 6;
-const INK = '27,29,26';
 /** Steady pseudo-random 0–1, so scrolling back runs exactly the same picture in reverse. */
 const rnd = (n: number) => {
   const s = Math.sin(n * 127.1 + 11.7) * 43758.5453;
   return s - Math.floor(s);
 };
 
-type Src = { cv: HTMLCanvasElement; cover: number[]; w: number; h: number };
+type Src = { ink: string; cv: HTMLCanvasElement; cover: number[]; w: number; h: number };
 
 /**
  * A large heading that arrives in small square cells and, when `leave` (0–1) rises with the scroll, breaks into
@@ -42,7 +41,8 @@ export function PixelHeading({ id, text, leave = 0, drop = 420, className = '' }
       g.scale(2, 2);
       g.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
       if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = st.letterSpacing;
-      g.fillStyle = `rgb(${INK})`;
+      const ink = st.color;
+      g.fillStyle = ink;
       el.querySelectorAll<HTMLElement>('[data-w]').forEach((s) => {
         const r = s.getBoundingClientRect();
         const m = g.measureText(s.textContent ?? '');
@@ -59,13 +59,17 @@ export function PixelHeading({ id, text, leave = 0, drop = 420, className = '' }
         }
         cover.push(ink / all);
       }
-      src.current = { cv: c, cover, w, h };
+      src.current = { ink, cv: c, cover, w, h };
       setVer((v) => v + 1);
     };
     document.fonts?.ready.then(build);
     const ro = new ResizeObserver(build);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('mf:night', build);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('mf:night', build);
+    };
   }, [ref, text]);
 
   useEffect(() => {
@@ -116,7 +120,7 @@ export function PixelHeading({ id, text, leave = 0, drop = 420, className = '' }
       const q = (v: number) => Math.round(v / CELL) * CELL;
       const y0 = q(ramp(t, 0.4, 1) * (H * long)), y1 = q(s.h * 0.4 * ramp(t, 0, 0.2) + ramp(t, 0.05, 0.75) * (H * long - s.h * 0.4));
       g.globalAlpha = Math.min(0.9, 0.12 + cover * 1.25) * (1 - ramp(t, 0.8, 1));
-      g.fillStyle = `rgb(${INK})`;
+      g.fillStyle = s.ink;
       if (y1 > y0) g.fillRect(px, y0, CELL, y1 - y0);
       // Loose cells ahead of the column.
       for (let n = 1; n < 7; n++) if (rnd(x * 13 + n * 5) > 0.55) g.fillRect(px, y1 + n * CELL, CELL, CELL);

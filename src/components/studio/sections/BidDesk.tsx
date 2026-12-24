@@ -46,21 +46,21 @@ export function BidChecks() {
                   touched.current = true;
                   setOn((o) => o.map((v, j) => (j === i ? !v : v)));
                 }}
-                className={`group grid w-full grid-cols-[2rem_1fr_auto] items-center gap-3 py-4 text-left transition-colors duration-300 hover:bg-[#EFEADF] sm:grid-cols-[3rem_10rem_1fr_auto] ${PAD} ${FOCUS}`}
+                className={`group grid w-full grid-cols-[2rem_1fr_auto] items-center gap-3 py-4 text-left transition-colors duration-300 hover:bg-st-sand/60 sm:grid-cols-[3rem_10rem_1fr_auto] ${PAD} ${FOCUS}`}
               >
                 <span className="font-mono text-[11px] text-st-oxide">{no(i)}</span>
                 <span className="font-name text-lg font-extrabold tracking-tight md:text-xl">{c.k}</span>
                 <span className="col-span-2 col-start-2 row-start-2 text-sm text-st-mute sm:col-span-1 sm:col-start-3 sm:row-start-1">{c.q}</span>
                 <span aria-hidden className={`grid h-7 w-7 place-items-center border transition-colors duration-300 ${on[i] ? 'border-st-oxide bg-st-oxide' : 'border-st-ink/30'}`}>
                   <svg viewBox="0 0 12 12" className="h-3.5 w-3.5">
-                    <path d="M1.5 6.5 4.6 9.5 10.5 2.5" pathLength={1} fill="none" stroke="#F9F7F2" strokeWidth="1.8" strokeDasharray="1" strokeDashoffset={on[i] ? 0 : 1} style={{ transition: 'stroke-dashoffset .35s ease' }} />
+                    <path d="M1.5 6.5 4.6 9.5 10.5 2.5" pathLength={1} fill="none" stroke="rgb(var(--st-paper))" strokeWidth="1.8" strokeDasharray="1" strokeDashoffset={on[i] ? 0 : 1} style={{ transition: 'stroke-dashoffset .35s ease' }} />
                   </svg>
                 </span>
               </button>
             </li>
           ))}
         </ul>
-        <div className={`flex flex-col justify-between gap-8 border-t border-st-line py-6 transition-colors duration-500 lg:col-span-4 lg:border-t-0 ${PAD} ${pass ? 'bg-st-oxide text-st-paper' : 'bg-[#E9E4DA]'}`}>
+        <div className={`flex flex-col justify-between gap-8 border-t border-st-line py-6 transition-colors duration-500 lg:col-span-4 lg:border-t-0 ${PAD} ${pass ? 'bg-st-oxide text-st-paper' : 'bg-st-sand'}`}>
           <div className="flex items-center justify-between">
             <p className={CAP}>Decision</p>
             <p className={`${CAP} tabular-nums`}>
@@ -73,7 +73,7 @@ export function BidChecks() {
           </div>
           <div aria-hidden className="grid grid-cols-5 gap-1">
             {CHECKS.map((c, i) => (
-              <span key={c.k} className="h-2 overflow-hidden bg-current/15" style={{ background: pass ? 'rgb(249 247 242 / .2)' : 'rgb(27 29 26 / .12)' }}>
+              <span key={c.k} className="h-2 overflow-hidden bg-current/15" style={{ background: pass ? 'rgb(var(--st-paper) / .25)' : 'rgb(var(--st-ink) / .12)' }}>
                 <span className={`block h-full origin-left ${pass ? 'bg-st-paper' : 'bg-st-oxide'}`} style={{ transform: `scaleX(${on[i] ? 1 : 0})`, transition: `transform .5s ${EASE}` }} />
               </span>
             ))}
@@ -99,7 +99,7 @@ export function ProposalAnatomy() {
   return (
     <Sub n="03.2" title="Anatomy of a tailored proposal." note="A five-part layout that puts the client’s problem first. The brackets are filled from the client’s own post." className="mt-20 md:mt-28">
       <div ref={ref} className="grid border-y border-st-line lg:grid-cols-12">
-        <div className={`flex items-center bg-[#E9E4DA] py-10 lg:col-span-7 lg:border-r lg:border-st-line ${PAD}`}>
+        <div className={`flex items-center bg-st-sand py-10 lg:col-span-7 lg:border-r lg:border-st-line ${PAD}`}>
           <div className="mx-auto w-full max-w-[560px] border border-st-ink/60 bg-st-paper shadow-[10px_10px_0_rgba(27,29,26,0.08)]">
             <div className="flex items-center justify-between gap-3 border-b border-st-line px-4 py-2.5 sm:px-6">
               <p className={CAP}>Proposal</p>
@@ -133,7 +133,7 @@ export function ProposalAnatomy() {
             const now = i === at;
             return (
               <li key={s.k}>
-                <button type="button" aria-expanded={now} onClick={() => pick(i)} className={`flex w-full gap-4 py-4 text-left transition-colors duration-300 hover:bg-[#EFEADF] ${PAD} ${FOCUS}`}>
+                <button type="button" aria-expanded={now} onClick={() => pick(i)} className={`flex w-full gap-4 py-4 text-left transition-colors duration-300 hover:bg-st-sand/60 ${PAD} ${FOCUS}`}>
                   <span className="pt-1 font-mono text-[11px] text-st-oxide">{no(i)}</span>
                   <span className="block flex-1">
                     <span className={`flex items-center justify-between font-name text-lg font-extrabold tracking-tight transition-colors md:text-xl ${now ? 'text-st-ink' : 'text-st-ink/60'}`}>
@@ -174,7 +174,7 @@ export function LeadBoard() {
       <div ref={ref} className="border-y border-st-line">
         <div className="relative grid grid-rows-5 lg:grid-cols-5 lg:grid-rows-1">
           {STAGES.map((s, i) => (
-            <div key={s.k} className={`h-[116px] border-b border-st-line transition-colors duration-500 last:border-b-0 lg:h-[330px] lg:border-b-0 lg:border-r lg:last:border-r-0 ${i === at ? 'bg-[#E9E4DA]' : i < at ? 'bg-st-paper' : ''}`}>
+            <div key={s.k} className={`h-[116px] border-b border-st-line transition-colors duration-500 last:border-b-0 lg:h-[330px] lg:border-b-0 lg:border-r lg:last:border-r-0 ${i === at ? 'bg-st-sand' : i < at ? 'bg-st-paper' : ''}`}>
               <p className={`flex items-center justify-between px-4 pt-3 sm:px-6 lg:px-5 lg:pt-4 ${CAP} ${i <= at ? 'text-st-ink' : 'text-st-mute'}`}>
                 <span>
                   <span className="mr-2 text-st-oxide">{no(i)}</span>
@@ -255,7 +255,7 @@ export function ToolMap() {
                 Service
               </th>
               {TOOLS.map((t, x) => (
-                <th key={t} scope="col" className={`h-[150px] border-l border-st-line align-bottom font-normal transition-colors duration-200 ${cross?.[0] === x ? 'bg-[#E9E4DA]' : ''}`}>
+                <th key={t} scope="col" className={`h-[150px] border-l border-st-line align-bottom font-normal transition-colors duration-200 ${cross?.[0] === x ? 'bg-st-sand' : ''}`}>
                   <span className={`mx-auto mb-3 block w-max rotate-180 font-mono text-[11px] tracking-[0.04em] [writing-mode:vertical-rl] ${cross?.[0] === x ? 'text-st-oxide' : ''}`}>{t}</span>
                 </th>
               ))}
@@ -263,7 +263,7 @@ export function ToolMap() {
           </thead>
           <tbody>
             {services.map((s, y) => (
-              <tr key={s.title} className={`border-b border-st-line transition-colors duration-200 last:border-b-0 ${cross?.[1] === y ? 'bg-[#E9E4DA]' : ''}`}>
+              <tr key={s.title} className={`border-b border-st-line transition-colors duration-200 last:border-b-0 ${cross?.[1] === y ? 'bg-st-sand' : ''}`}>
                 <th scope="row" className={`py-4 text-left text-[15px] font-semibold ${PAD}`}>
                   {s.title}
                 </th>
@@ -271,7 +271,7 @@ export function ToolMap() {
                   const has = s.tools.includes(t);
                   const hot = cross && (cross[0] === x || cross[1] === y);
                   return (
-                    <td key={t} onPointerEnter={() => setCross([x, y])} className={`border-l border-st-line p-0 text-center transition-colors duration-200 ${cross?.[0] === x ? 'bg-[#E9E4DA]' : ''}`}>
+                    <td key={t} onPointerEnter={() => setCross([x, y])} className={`border-l border-st-line p-0 text-center transition-colors duration-200 ${cross?.[0] === x ? 'bg-st-sand' : ''}`}>
                       {has ? (
                         <>
                           <span aria-hidden className={`inline-block align-middle ${hot ? 'bg-st-oxide' : 'bg-st-ink'}`} style={{ width: 14, height: 14, transform: `scale(${shown ? (hot ? 1.35 : 1) : 0})`, transition: `transform .5s ${EASE} ${shown && !cross ? (x + y) * 45 : 0}ms, background-color .2s` }} />

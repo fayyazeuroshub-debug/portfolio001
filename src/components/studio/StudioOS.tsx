@@ -99,7 +99,7 @@ export function StudioOS({ view, onNavigate, onClose }: { view: OsView; onNaviga
   }, [view]);
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-2 sm:p-5">
+    <div className="keep-day fixed inset-0 z-[120] flex items-center justify-center p-2 sm:p-5">
       <div className="absolute inset-0 bg-st-ink/55 backdrop-blur-[3px]" onClick={() => close()} aria-hidden />
       <div
         ref={winRef}

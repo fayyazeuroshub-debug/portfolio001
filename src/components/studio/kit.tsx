@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject, Fragment } from 'react';
+import { DotText } from './DotText';
 import { prefersReduced } from './motion';
 
 /**
@@ -257,7 +258,7 @@ export function Head({ id, n, label, title, intro, className = '' }: { id: strin
 }
 
 /** Counts a figure up from zero when it enters (keeps any prefix/suffix such as "+", "%", "/10"). */
-export function Count({ value, className = '' }: { value: string; className?: string }) {
+export function Count({ value, className = '', dots }: { value: string; className?: string; /** draw it in dot figures at this size, e.g. "h-10" */ dots?: string }) {
   const [ref, state] = useEnter<HTMLSpanElement>(0.6);
   const m = value.match(/^(\D*)(\d+(?:\.\d+)?)(.*)$/);
   const [shown, setShown] = useState(value);
@@ -278,7 +279,7 @@ export function Count({ value, className = '' }: { value: string; className?: st
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <span ref={ref} className={className}>
-      <span aria-hidden>{state === 'wait' && m ? `${m[1]}0${m[3]}` : shown}</span>
+      <span aria-hidden>{dots ? <DotText text={state === 'wait' && m ? `${m[1]}0${m[3]}` : shown} className={dots} /> : state === 'wait' && m ? `${m[1]}0${m[3]}` : shown}</span>
       <span className="sr-only">{value}</span>
     </span>
   );

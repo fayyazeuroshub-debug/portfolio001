@@ -9,7 +9,7 @@ import { LogReading } from './Details';
 
 const KPI_KEYS = ['bids', 'followups', 'leads', 'profiles', 'eod'] as const;
 const SERIES = [
-  { key: 'bids', label: 'Bids', color: '#1B1D1A' },
+  { key: 'bids', label: 'Bids', color: 'rgb(var(--st-ink))' },
   { key: 'followUps', label: 'Follow-ups', color: '#5E9479' },
 ];
 /** The daily log without the fields this page does not publish. */
@@ -31,13 +31,27 @@ export function Overview() {
           <Head id="overview" n="05" label="Overview" title="The pipeline, on one screen." intro="Figures from the CV and from daily end-of-day reports. The report covers ten working days, so its results are never shown as lifetime totals." />
 
           <div className={`mt-12 border-y border-st-line bg-st-paper ${BLEED}`}>
+            {/* Sheet header */}
+            <dl className="cells grid grid-cols-2 border-b border-st-line lg:grid-cols-4">
+              {[
+                ['Sheet', '05 · Pipeline'],
+                ['Source', 'CV and daily EOD reports'],
+                ['Logged', `${dailyLog.length} working days`],
+                ['Status', 'Verified'],
+              ].map(([k, v], i) => (
+                <Reveal key={k} delay={i * 70} className={`py-3 ${PAD}`}>
+                  <dt className={`text-st-mute ${cap}`}>{k}</dt>
+                  <dd className="mt-1 font-mono text-[12px]">{v}</dd>
+                </Reveal>
+              ))}
+            </dl>
             {/* Figures: career-wide on the left, the report's period on the right. */}
             <div className="grid border-b border-st-line lg:grid-cols-12">
               <div className="flex flex-col lg:col-span-4 lg:border-r lg:border-st-line">
                 <p className={`${PAD} border-b border-st-line py-3 text-st-mute ${cap}`}>
                   Career-wide · <span className="text-st-ink">from the CV</span>
                 </p>
-                <ul className="grid flex-1 grid-cols-2 gap-px bg-st-line lg:grid-cols-1">
+                <ul className="grid flex-1 grid-cols-2 cells lg:grid-cols-1">
                   {[
                     { label: 'Professional experience', value: careerLabel, note: 'Since January 2023' },
                     { label: 'Upwork business development', value: upworkLabel, note: 'EurosHub, since September 2024' },
@@ -59,13 +73,13 @@ export function Overview() {
                   </span>
                   <span className="text-st-oxide">● Verified report</span>
                 </p>
-                <ul className="grid grid-cols-2 gap-px bg-st-line md:grid-cols-6">
+                <ul className="grid grid-cols-2 cells md:grid-cols-6">
                   {kpis.map((k, i) => (
-                    <Reveal as="li" key={k.key} delay={i * 60} className={`flex flex-col justify-between gap-6 py-5 transition-colors duration-300 ${PAD} ${i === 0 ? 'col-span-2 md:col-span-3' : i === 1 ? 'md:col-span-3' : 'md:col-span-2'} ${i === 1 ? 'bg-[#E9E4DA]' : 'bg-st-paper'}`}>
+                    <Reveal as="li" key={k.key} delay={i * 60} className={`flex flex-col justify-between gap-6 py-5 transition-colors duration-300 ${PAD} ${i === 0 ? 'col-span-2 md:col-span-3' : i === 1 ? 'md:col-span-3' : 'md:col-span-2'} ${i === 1 ? 'bg-st-sand' : 'bg-st-paper'}`}>
                       <p className="text-[13px] leading-snug text-st-mute">{k.label}</p>
                       <div>
-                        <p className={`font-name font-extrabold leading-none tracking-[-0.04em] tabular-nums ${i < 2 ? 'text-[clamp(2.6rem,5vw,4.4rem)]' : 'text-[clamp(2rem,3.4vw,3rem)]'}`}>
-                          <Count value={k.value} />
+                        <p>
+                          <Count value={k.value} dots={i < 2 ? 'h-[clamp(34px,4vw,54px)]' : 'h-[clamp(24px,2.7vw,36px)]'} />
                         </p>
                         <p className={`mt-2 text-st-mute ${cap}`}>{REPORT_PERIOD}</p>
                       </div>
@@ -135,12 +149,12 @@ export function Overview() {
               <div className={`border-t border-st-line py-6 lg:col-span-4 lg:border-t-0 ${PAD}`}>
                 <p className="font-name text-lg font-extrabold tracking-tight">Focus areas</p>
                 <p className={`mb-6 mt-1 text-st-mute ${cap}`}>Self-assessment in the report, out of 10</p>
-                <HBars rows={focusAreas.map((f) => ({ label: f.area, value: f.rating, hint: f.evidence }))} max={10} color="#1F5A43" suffix="/10" play={shown} />
+                <HBars rows={focusAreas.map((f) => ({ label: f.area, value: f.rating, hint: f.evidence }))} max={10} color="rgb(var(--st-oxide))" suffix="/10" play={shown} />
               </div>
             </div>
 
             {/* What is not documented yet, said plainly. */}
-            <ul className="grid grid-cols-2 gap-px border-t border-st-line bg-st-line lg:grid-cols-4">
+            <ul className="grid grid-cols-2 cells border-t border-st-line lg:grid-cols-4">
               {placeholders.map((p) => (
                 <li key={p.label} className={`bg-st-bg py-4 ${PAD}`}>
                   <p className="text-[13px]">{p.label}</p>

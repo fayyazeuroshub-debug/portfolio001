@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { skillGroups } from '@/data/profile';
 import { BLEED, FRAME, Head, Marks, PAD, Reveal, usePassProgress } from '../kit';
+import { FillWords } from '../AboutReveal';
 
 /** Tools named in the CV, with the group the CV puts them in. Upwork comes from the role and the report. */
 const pick = (names: string[]) =>
@@ -38,7 +39,7 @@ export function Tools() {
       <div className={`${FRAME} border-t border-st-line`}>
         <Marks />
         <div className={`${PAD} pt-20 md:pt-28`}>
-          <Head id="tools" n="06" label="Tools" title="The tools behind the pipeline." intro="CRM, task boards, calls, spreadsheets and AI writing aids, as listed in the CV. Point at a tool to find its group below." />
+          <Head id="tools" n="06" label="Tools" title="The tools behind the pipeline." intro={<FillWords className="text-[17px] font-medium leading-[1.45] text-st-ink lg:text-lg" text="CRM, task boards, calls, spreadsheets and AI writing aids, as listed in the CV. Point at a tool to find its group below." />} />
         </div>
         <div ref={ref} role="group" aria-label="Tools" className="mt-12 border-t border-st-line" onPointerLeave={() => setLit(null)}>
           {ROWS.map((items, i) => (
@@ -48,9 +49,9 @@ export function Tools() {
           ))}
         </div>
         <div className={`${PAD} pb-20 md:pb-28`}>
-          <dl className={`mt-14 grid gap-px border-y border-st-line bg-st-line md:grid-cols-2 lg:grid-cols-3 ${BLEED}`}>
+          <dl className={`mt-14 grid cells border-y border-st-line md:grid-cols-2 lg:grid-cols-3 ${BLEED}`}>
             {skillGroups.map((g, i) => (
-              <Reveal key={g.title} delay={i * 50} className={`relative py-5 ${PAD} ${lit === g.title ? 'bg-[#E9E4DA]' : 'bg-st-paper'}`}>
+              <Reveal key={g.title} delay={i * 50} className={`relative py-5 ${PAD} ${lit === g.title ? 'bg-st-sand' : 'bg-st-paper'}`}>
                 <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] origin-left bg-st-oxide transition-transform duration-500 ease-out" style={{ transform: `scaleX(${lit === g.title ? 1 : 0})` }} />
                 <dt className="flex items-baseline gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">
                   <span className="text-st-oxide">{String(i + 1).padStart(2, '0')}</span>

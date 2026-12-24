@@ -395,7 +395,7 @@ export function StudioHero() {
                   Fig. 01 · Desk, isometric · {STAGES[stage].label}
                 </p>
                 {/* Attribution for the toy car's 3D model (CC BY 4.0). */}
-                <p className="absolute bottom-3 right-4 z-10 max-w-[80%] text-right font-mono text-[9px] leading-snug tracking-[0.04em] text-st-mute md:bottom-auto md:right-6 md:top-5 md:max-w-[44%]">
+                <p className="absolute bottom-3 right-4 z-10 max-w-[80%] text-right font-mono text-[9px] leading-snug tracking-[0.04em] text-st-mute md:bottom-auto md:right-6 md:top-5 md:max-w-[44%] bg-st-bg px-1 md:bg-transparent md:px-0">
                   Toy car after{' '}
                   <a href={CAR_CREDIT.source} target="_blank" rel="noopener noreferrer" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
                     “{CAR_CREDIT.title}”
@@ -461,7 +461,7 @@ export function StudioHero() {
             {/* Bottom bar: render stages, hint, scroll cue */}
             <div
               className="relative z-10 flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line px-4 py-3 sm:px-6 lg:px-8 [&>*]:[opacity:var(--hk-o,1)] [&>*]:[visibility:var(--hk-v,visible)] font-mono text-[10px] uppercase tracking-[0.14em]"
-              style={barK > 0 ? ({ backgroundColor: `rgb(249 247 242 / ${(1 - barK).toFixed(3)})`, '--hk-o': 1 - barK, '--hk-v': barK >= 1 ? 'hidden' : 'visible' } as React.CSSProperties) : { backgroundColor: '#F9F7F2' }}
+              style={barK > 0 ? ({ backgroundColor: `rgb(var(--st-paper) / ${(1 - barK).toFixed(3)})`, '--hk-o': 1 - barK, '--hk-v': barK >= 1 ? 'hidden' : 'visible' } as React.CSSProperties) : { backgroundColor: 'rgb(var(--st-paper))' }}
             >
               {/* Where the column divider meets the bar: the crosshair the About divider picks up from. */}
               <Cross className="left-[41.6667%] top-0 hidden !opacity-100 ![visibility:visible] lg:block" />

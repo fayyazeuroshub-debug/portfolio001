@@ -7,7 +7,7 @@ import { Count, EASE, PAD, Reveal, ramp, useEnter, usePassProgress } from '../ki
 import { Sub } from './Sub';
 
 const CAP = 'font-mono text-[10px] uppercase tracking-[0.14em]';
-const GREEN = '#1F5A43', INK = '#1B1D1A';
+const GREEN = 'rgb(var(--st-oxide))', INK = 'rgb(var(--st-ink))';
 const draw = (on: boolean, i = 0) => ({ strokeDasharray: 1, strokeDashoffset: on ? 0 : 1, transition: `stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1) ${on ? 150 + i * 130 : 0}ms` });
 
 /* ---------- 02.1 About ---------- */
@@ -40,7 +40,7 @@ export function Strengths() {
   const on = state !== 'wait';
   return (
     <Sub n="02.1" title="What I bring to the pipeline." note="Three parts of one background, all from the CV.">
-      <ul ref={ref} className="grid gap-px border-t border-st-line bg-st-line md:grid-cols-3">
+      <ul ref={ref} className="grid cells border-t border-st-line md:grid-cols-3">
         {STRENGTHS.map((s, i) => (
           <Reveal as="li" key={s.k} delay={i * 90} className={`group flex flex-col bg-st-bg py-6 transition-colors duration-500 hover:bg-st-paper ${PAD}`}>
             <svg viewBox="0 0 220 100" className="h-28 w-full max-w-[260px]" aria-hidden fill="none" strokeWidth="1.5">
@@ -88,9 +88,9 @@ export function LogReading() {
   ];
   return (
     <Sub n="05.1" title="Reading the daily log." note={`Worked out from the ten logged days, ${REPORT_PERIOD}. These describe that period only.`} className="mt-20 md:mt-28">
-      <ul ref={ref} className="grid gap-px border-y border-st-line bg-st-line sm:grid-cols-2 lg:grid-cols-4">
+      <ul ref={ref} className="grid cells border-y border-st-line sm:grid-cols-2 lg:grid-cols-4">
         {items.map((x, i) => (
-          <Reveal as="li" key={x.k} delay={i * 80} className={`flex flex-col gap-6 bg-st-paper py-6 transition-colors duration-300 hover:bg-[#EFEADF] ${PAD}`}>
+          <Reveal as="li" key={x.k} delay={i * 80} className={`flex flex-col gap-6 bg-st-paper py-6 transition-colors duration-300 hover:bg-st-sand/60 ${PAD}`}>
             <DayStrip hit={x.hit} shown={shown} />
             <div>
               <p className="font-name text-[clamp(2.4rem,4vw,3.6rem)] font-extrabold leading-none tracking-[-0.04em] tabular-nums">
@@ -220,7 +220,7 @@ const OUTLINE = `mailto:${profile.email}?subject=${encodeURIComponent('About you
 export function FirstMessage() {
   return (
     <Sub n="09.1" title="What helps in a first message." note="Four lines are enough to start a useful conversation." className="mt-20 md:mt-28">
-      <ol className="grid gap-px border-y border-st-line bg-st-line sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="grid cells border-y border-st-line sm:grid-cols-2 lg:grid-cols-4">
         {ASK.map((a, i) => (
           <Reveal as="li" key={a.k} delay={i * 90} className={`group relative bg-st-bg py-6 transition-colors duration-300 hover:bg-st-paper ${PAD}`}>
             <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] origin-left scale-x-0 bg-st-oxide transition-transform duration-500 ease-out group-hover:scale-x-100" />

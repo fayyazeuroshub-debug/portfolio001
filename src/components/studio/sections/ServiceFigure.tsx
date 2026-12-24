@@ -2,7 +2,7 @@
  * One small moving diagram per service, in the site's line style. Each plays once when its sheet opens and rests
  * on the finished drawing, which is also what reduced motion shows. Decorative: the sheet's text says the same.
  */
-const INK = '#1B1D1A', GREEN = '#1F5A43', LINE = '#CFC8BB', PAPER = '#F9F7F2';
+const INK = 'rgb(var(--st-ink))', GREEN = 'rgb(var(--st-oxide))', LINE = 'rgb(var(--st-line))', PAPER = 'rgb(var(--st-paper))';
 const d = (s: number) => ({ animationDelay: `${s.toFixed(2)}s` });
 
 const FIG = [

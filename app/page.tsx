@@ -37,6 +37,8 @@ export const viewport: Viewport = { themeColor: '#f2efe8' };
 export default function Home() {
   return (
     <div className="bg-st-bg text-st-ink">
+      {/* Night colours, if chosen before, ahead of the first paint. */}
+      <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem('mf:night')==='1')document.documentElement.dataset.night=''}catch(e){}` }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personLd).replace(/</g, '\\u003c') }} />
       <StudioHeader />
       <main id="main">

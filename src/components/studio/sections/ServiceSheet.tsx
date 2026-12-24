@@ -53,7 +53,7 @@ export function ServiceSheet({ i, onTurn, onClose }: { i: number; onTurn: (i: nu
 
   return createPortal(
     <div className="fixed inset-0 z-[130] flex items-center justify-center p-3 text-st-ink sm:p-6">
-      <div aria-hidden onClick={onClose} data-cursor="Close" className="absolute inset-0 bg-st-ink/45" style={{ animation: 'sheet-fade .3s ease' }} />
+      <div aria-hidden onClick={onClose} data-cursor="Close" className="absolute inset-0 bg-black/50" style={{ animation: 'sheet-fade .3s ease' }} />
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="svc-sheet-title" tabIndex={-1} onKeyDown={onKey} className="relative flex max-h-full w-full max-w-[860px] flex-col border border-st-ink bg-st-paper shadow-[10px_10px_0_rgba(27,29,26,0.14)] outline-none">
         <div className="flex flex-none items-center justify-between gap-4 border-b border-st-line px-4 py-2.5 sm:px-6">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-st-mute">
@@ -84,7 +84,7 @@ export function ServiceSheet({ i, onTurn, onClose }: { i: number; onTurn: (i: nu
               ))}
             </ol>
           </div>
-          <aside className="flex flex-col gap-6 border-t border-st-line bg-[#E9E4DA] px-4 py-6 sm:px-6 md:border-l md:border-t-0">
+          <aside className="flex flex-col gap-6 border-t border-st-line bg-st-sand px-4 py-6 sm:px-6 md:border-l md:border-t-0">
             <IsoIcon key={i} i={i} className="hidden h-36 w-full md:block" />
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Related tools, from the CV</p>
