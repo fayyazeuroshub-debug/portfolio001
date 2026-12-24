@@ -33,7 +33,7 @@ export const dailyLog: DailyRow[] = [
 ];
 
 export const focusAreas = [
-  { area: 'Work speed, consistency & timely execution', rating: 9, evidence: 'EOD filed every working day (10/10); invite volume climbed from 3 to 9/day with no reporting gaps.' },
+  { area: 'Work speed, consistency & timely execution', rating: 9, evidence: 'EOD filed every working day (10/10), with no reporting gaps.' },
   { area: 'Independent handling of responsibilities', rating: 8, evidence: 'Built a video script/card, maintained the invite tracker and booked a client meeting unprompted.' },
   { area: 'Timely monitoring & response to clients', rating: 8, evidence: '160+ follow-ups logged, mostly personalised, keeping every active thread across all 9 profiles moving.' },
   { area: 'Client communication & handling', rating: 8, evidence: '7+ leads pushed to in-discussion / test-task stage through direct, personalised engagement.' },

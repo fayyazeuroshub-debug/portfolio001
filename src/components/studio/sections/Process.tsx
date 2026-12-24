@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { processSteps } from '@/data/studio';
-import { FRAME, Head, Marks, PAD, Reveal, clamp, ramp, usePinnable, useRunProgress } from '../kit';
+import { BLEED, FRAME, Head, Marks, NAV_H, PAD, Reveal, clamp, ramp, usePinnable, useRunProgress } from '../kit';
 
+const TITLE = 'A daily cadence, in five steps.';
 const INTRO = 'The same five steps every working day, closed with an end-of-day report.';
 /** What each step leaves behind (from the services and the report format). */
 const OUTPUT = ['A shortlist worth bidding on', 'The best-matched profile chosen', 'A proposal built on the client’s problem', 'Threads kept moving, meetings booked', 'A clean hand-off and a daily EOD report'];
@@ -34,17 +35,26 @@ export function Process() {
   const k = ramp(p, 0.06, 0.94);
   const active = clamp(Math.round(k * (processSteps.length - 1)), 0, processSteps.length - 1);
 
+  /** Scrolls to where a step is the active one (the scroll position is what drives the cards). */
+  const goTo = (i: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const run = el.offsetHeight - (window.innerHeight - NAV_H);
+    const at = 0.06 + (i / (processSteps.length - 1)) * 0.88;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - NAV_H + run * at });
+  };
+
   if (!pin) {
     return (
       <section id="process" aria-labelledby="process-title" className="relative">
         <div className={`${FRAME} border-t border-st-line`}>
           <Marks />
           <div className={`${PAD} py-20 md:py-28`}>
-            <Head id="process" n="04" label="Process" title="A daily cadence, in five steps." intro={INTRO} />
-            <ol className="mt-12 grid gap-px border border-st-line bg-st-line md:grid-cols-2">
+            <Head id="process" n="04" label="Process" title={TITLE} intro={INTRO} />
+            <ol className={`mt-12 grid gap-px border-y border-st-line bg-st-line md:grid-cols-2 ${BLEED}`}>
               {processSteps.map((s, i) => (
-                <Reveal as="li" key={s.n} delay={i * 60} className="bg-st-paper">
-                  <Card i={i} on />
+                <Reveal as="li" key={s.n} delay={i * 60} className="bg-st-paper md:last:col-span-2">
+                  <Card i={i} state="list" />
                 </Reveal>
               ))}
             </ol>
@@ -55,34 +65,40 @@ export function Process() {
   }
 
   return (
-    <section id="process" ref={ref} aria-labelledby="process-title" className="relative h-[calc(300svh-56px)]">
+    <section id="process" ref={ref} aria-labelledby="process-title" className="relative h-[calc(360svh-56px)]">
       <div className={`${FRAME} sticky top-[56px] flex h-[calc(100svh-56px)] flex-col overflow-hidden border-t border-st-line`}>
         <Marks />
-        <div className={`${PAD} pt-10 [@media(max-height:760px)]:pt-6`}>
-          <Head id="process" n="04" label="Process" title="A daily cadence, in five steps." intro={INTRO} />
+        <div className={`${PAD} pt-10 [@media(max-height:800px)]:pt-6`}>
+          <Head id="process" n="04" label="Process" title={TITLE} intro={INTRO} />
           {/* Step indicator */}
           <ol aria-label="Steps" className="relative mt-8 grid grid-cols-5 border-t border-st-line">
             <span aria-hidden className="absolute -top-px left-0 h-[2px] bg-st-oxide" style={{ width: `${(k * 100).toFixed(2)}%` }} />
             {processSteps.map((s, i) => (
-              <li key={s.n} aria-current={i === active ? 'step' : undefined} className={`flex items-center gap-2 pt-3 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors duration-300 ${i <= active ? 'text-st-ink' : 'text-st-ink/40'}`}>
-                <span aria-hidden className={`h-1.5 w-1.5 ${i <= active ? 'bg-st-oxide' : 'border border-st-ink/40'}`} />
-                Step {s.n}
+              <li key={s.n} aria-current={i === active ? 'step' : undefined}>
+                <button
+                  type="button"
+                  onClick={() => goTo(i)}
+                  className={`flex w-full items-center gap-2 pb-1 pt-3 text-left font-mono text-[11px] uppercase tracking-[0.12em] transition-colors duration-300 hover:text-st-oxide focus-visible:outline focus-visible:outline-2 focus-visible:outline-st-oxide ${i === active ? 'text-st-ink' : 'text-st-mute'}`}
+                >
+                  <span aria-hidden className={`h-2 w-2 flex-none transition-colors duration-300 ${i <= active ? 'bg-st-oxide' : 'border border-st-ink/40'}`} />
+                  {s.n} {s.title}
+                </button>
               </li>
             ))}
           </ol>
         </div>
-        <div ref={viewRef} className="relative mt-8 min-h-0 flex-1 overflow-hidden [@media(max-height:760px)]:mt-5">
-          <ol ref={trackRef} className={`flex h-full w-max gap-5 ${PAD} pb-8 will-change-transform`} style={{ transform: `translateX(${(-dist * k).toFixed(1)}px)` }}>
+        <div ref={viewRef} className="relative mt-8 min-h-0 flex-1 overflow-hidden border-t border-st-line [@media(max-height:800px)]:mt-5">
+          {/* Three cards to the frame: each is four of the twelve columns, flush to the frame lines. */}
+          <ol ref={trackRef} className="grid h-full w-full auto-cols-[33.3333%] grid-flow-col will-change-transform" style={{ transform: `translateX(${(-dist * k).toFixed(1)}px)` }}>
             {processSteps.map((s, i) => {
               // Each card settles in as it reaches the centre.
               const near = 1 - clamp(Math.abs(k * (processSteps.length - 1) - i) - 0.6, 0, 1);
               return (
-                <li key={s.n} className="h-full w-[min(34vw,440px)] flex-none border border-st-line bg-st-paper transition-shadow duration-500" style={{ opacity: 0.45 + near * 0.55, boxShadow: i === active ? '0 24px 50px -30px rgba(27,29,26,.35)' : undefined }}>
-                  <Card i={i} on={i <= active} />
+                <li key={s.n} className="h-full border-r border-st-line bg-st-paper transition-shadow duration-500" style={{ opacity: 0.45 + near * 0.55, boxShadow: i === active ? '0 24px 50px -30px rgba(27,29,26,.35)' : undefined }}>
+                  <Card i={i} state={i < active ? 'done' : i === active ? 'now' : 'next'} />
                 </li>
               );
             })}
-            <li aria-hidden className="w-[8vw] flex-none" />
           </ol>
         </div>
       </div>
@@ -90,23 +106,37 @@ export function Process() {
   );
 }
 
-function Card({ i, on }: { i: number; on: boolean }) {
+type State = 'done' | 'now' | 'next' | 'list';
+const STATUS: Record<State, string> = { done: '✓ Done', now: '● Active', next: '○ Next', list: '' };
+
+function Card({ i, state }: { i: number; state: State }) {
   const s = processSteps[i];
+  const on = state !== 'next';
   return (
-    <article className="flex h-full flex-col justify-between gap-8 p-6 md:p-8 [@media(max-height:760px)]:p-5">
+    <article className="flex h-full flex-col justify-between gap-6 px-4 py-6 sm:px-6 lg:px-8 [@media(max-height:800px)]:gap-3 [@media(max-height:800px)]:py-4">
       <div>
-        <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">
+        <p className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.14em] text-st-mute">
           <span>Step {s.n}</span>
-          <span className={on ? 'text-st-oxide' : ''}>{on ? '● Active' : '○ Next'}</span>
+          <span className={on ? 'text-st-oxide' : ''}>{STATUS[state]}</span>
         </p>
-        <p aria-hidden className="mt-6 font-name text-[clamp(3.5rem,7vw,6.5rem)] font-extrabold leading-none tracking-[-0.05em] text-st-ink/10 [@media(max-height:760px)]:mt-3 [@media(max-height:760px)]:text-[3.2rem]">
+        <p aria-hidden className={`mt-5 font-name text-[clamp(3.2rem,6.4vw,6rem)] font-extrabold leading-none tracking-[-0.05em] transition-colors duration-500 [@media(max-height:800px)]:mt-2 [@media(max-height:800px)]:text-[2.4rem] ${state === 'now' ? 'text-st-oxide' : 'text-st-ink/10'}`}>
           {s.n}
         </p>
         <h3 className="mt-2 font-name text-2xl font-extrabold tracking-tight md:text-3xl">{s.title}</h3>
-        <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-st-mute">{s.text}</p>
+        <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-st-mute [@media(max-height:800px)]:mt-1 [@media(max-height:800px)]:text-sm">{s.text}</p>
+        <ul className="mt-5 border-t border-st-line [@media(max-height:700px)]:hidden">
+          {s.checks.map((c, j) => (
+            <li key={c} className="flex items-center gap-3 border-b border-st-line py-2 text-sm">
+              <svg viewBox="0 0 12 12" className="h-3 w-3 flex-none" aria-hidden>
+                <path d="M1.5 6.5 4.6 9.5 10.5 2.5" pathLength={1} fill="none" stroke="#1F5A43" strokeWidth="1.8" strokeDasharray="1" strokeDashoffset={on ? 0 : 1} style={{ transition: `stroke-dashoffset .4s ease ${on ? j * 110 : 0}ms` }} />
+              </svg>
+              {c}
+            </li>
+          ))}
+        </ul>
       </div>
-      <p className="border-t border-st-line pt-4 text-sm">
-        <span className="mr-2 font-mono text-[10px] uppercase tracking-[0.16em] text-st-oxide">Output</span>
+      <p className="text-sm font-medium">
+        <span className="mr-2 font-mono text-[10px] font-normal uppercase tracking-[0.16em] text-st-oxide">Output</span>
         {OUTPUT[i]}
       </p>
     </article>

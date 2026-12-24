@@ -16,6 +16,9 @@ export const NAV_H = 56;
 export const FRAME = 'relative mx-[var(--gutter)] border-x border-st-line';
 /** Inner padding inside the frame, the same in every section (16 / 24 / 32px). */
 export const PAD = 'px-4 sm:px-6 lg:px-8';
+/** Undoes PAD, so a card grid or a row runs from frame line to frame line. Its column rules then fall on the
+ *  page's twelve columns, and cells that use PAD line their text up with the headings. */
+export const BLEED = '-mx-4 sm:-mx-6 lg:-mx-8';
 
 /** 'idle' = leave as rendered, 'wait' = below the screen and hidden, 'in' = revealed. */
 export function useEnter<T extends Element>(threshold = 0.2, margin = '0px 0px -8% 0px', replay = false) {
@@ -186,6 +189,16 @@ export function Cross({ className = '' }: { className?: string }) {
   );
 }
 
+/** Fine drafting squares. The frame is 48 squares wide on large screens (four to a column), so they always meet
+ *  the column rules; `half` is for the hero's seven-column drawing area. */
+export function FineGrid({ half = false }: { half?: boolean }) {
+  return (
+    <div aria-hidden className={`fine-grid pointer-events-none absolute inset-0 overflow-hidden ${half ? 'fine-grid--7' : ''}`}>
+      <i />
+    </div>
+  );
+}
+
 /** A thin rule that draws from left to right on entering. */
 export function Rule({ className = '', delay = 0 }: { className?: string; delay?: number }) {
   const [ref, state] = useEnter<HTMLDivElement>(0.5);
@@ -225,8 +238,8 @@ export function Label({ n, children, className = '' }: { n: string; children: Re
 /** Heading block shared by sections: label, a bold headline that rises word by word, optional intro on the right. */
 export function Head({ id, n, label, title, intro, className = '' }: { id: string; n: string; label: string; title: string; intro?: ReactNode; className?: string }) {
   return (
-    <div className={`grid gap-6 lg:grid-cols-12 lg:items-end lg:gap-10 ${className}`}>
-      <div className="lg:col-span-7">
+    <div className={`${BLEED} grid gap-6 lg:grid-cols-12 lg:items-end lg:gap-0 ${className}`}>
+      <div className={`${PAD} lg:col-span-8`}>
         <Reveal>
           <Label n={n}>{label}</Label>
         </Reveal>
@@ -235,7 +248,7 @@ export function Head({ id, n, label, title, intro, className = '' }: { id: strin
         </h2>
       </div>
       {intro && (
-        <Reveal delay={150} className="text-[15px] leading-relaxed text-st-mute lg:col-span-4 lg:col-start-9">
+        <Reveal delay={150} className={`${PAD} text-[15px] leading-relaxed text-st-mute lg:col-span-4`}>
           {intro}
         </Reveal>
       )}

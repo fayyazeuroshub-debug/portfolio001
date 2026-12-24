@@ -600,7 +600,12 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
   const hullKey = useRef('');
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || !webglOk()) return;
+    // Tells the opening screen that the desk is ready (or that the drawing stays as the desk).
+    const ready = () => {
+      document.documentElement.dataset.desk = 'ready';
+      window.dispatchEvent(new Event('mf:desk'));
+    };
+    if (!host || !webglOk()) return ready();
     let d: Desk3D | null = null;
     let dead = false;
     // Three.js loads on its own, after the page.
@@ -625,7 +630,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, lamp, lampOn, dr
     }
     glRef.current = d;
     setGl(d);
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => !dead && ready());
     return () => {
       dead = true;
       d?.dispose();

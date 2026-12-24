@@ -27,6 +27,8 @@ const personLd = {
   knowsAbout: ['Upwork business development', 'Lead generation', 'Prospect research', 'Proposal writing', 'Pipeline management'],
 };
 
+const INTRO = `(function(){var l=document.querySelector('.mf-loader'),s;if(!l)return;try{s=sessionStorage.getItem('mf:intro')==='1'}catch(e){}if(s||location.hash||matchMedia('(prefers-reduced-motion: reduce)').matches){l.style.display='none';return}l.classList.add('is-run');setTimeout(function(){if(!l.classList.contains('is-js')){l.classList.remove('is-run');l.style.display='none'}},5000)})()`;
+
 /** Rebuild daily so experience durations stay current. */
 export const revalidate = 86400;
 
@@ -52,6 +54,9 @@ export default function Home() {
       <Footer />
       <SiteCursor />
       <Loader />
+      {/* Before the first paint: no opening screen on later visits, #section links or reduced motion. It also
+          clears the screen if the page's scripts never start. */}
+      <script dangerouslySetInnerHTML={{ __html: INTRO }} />
     </div>
   );
 }

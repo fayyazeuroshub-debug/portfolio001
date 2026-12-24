@@ -6,7 +6,8 @@ import { SECTIONS } from '@/data/studio';
 import { REPORT_PERIOD } from '@/data/report';
 import { CAR_CREDIT } from '@/data/carModel';
 import { ContactForm } from '../../ContactForm';
-import { FRAME, Label, Marks, MaskWords, PAD, Reveal, Rule } from '../kit';
+import { DotText } from '../DotText';
+import { BLEED, Cross, FRAME, Label, Marks, MaskWords, PAD, Reveal, Rule } from '../kit';
 
 const LINKS = [
   { k: 'Email', v: profile.email, href: `mailto:${profile.email}` },
@@ -55,19 +56,21 @@ export function Contact() {
             </span>
           </Reveal>
 
-          <div className="mt-16 grid gap-12 lg:grid-cols-12 lg:gap-10">
-            <div className="lg:col-span-5">
+          {/* Split on the same 5/12 line as the hero and About. */}
+          <div className={`relative mt-16 grid grid-cols-1 gap-12 border-st-line lg:grid-cols-12 lg:gap-0 lg:border-y ${BLEED}`}>
+            <Cross className="left-[41.6667%] top-0 hidden lg:block" />
+            <div className={`${PAD} lg:col-span-5 lg:py-10`}>
               <p className="text-[15px] leading-relaxed text-st-mute">{profile.availability}. Based in Pakistan (PKT, UTC+5).</p>
               <ul className="mt-8">
                 <Rule />
                 {LINKS.map((l, i) => (
                   <Reveal as="li" key={l.k} delay={i * 60} className="border-b border-st-line">
-                    <a href={l.href} {...(l.ext ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...(l.dl ? { download: true } : {})} className="group flex items-baseline justify-between gap-4 py-5">
+                    <a href={l.href} {...(l.ext ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...(l.dl ? { download: true } : {})} className="group flex items-baseline justify-between gap-3 py-5">
                       <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-st-mute">
-                        <span className="mr-3 text-st-oxide">{String(i + 1).padStart(2, '0')}</span>
+                        <span className="mr-2 text-st-oxide sm:mr-3">{String(i + 1).padStart(2, '0')}</span>
                         {l.k}
                       </span>
-                      <span className="text-right font-medium transition-transform duration-300 group-hover:-translate-x-1 group-hover:text-st-oxide md:text-lg">
+                      <span className="whitespace-nowrap text-right text-[14px] font-medium transition-transform duration-300 group-hover:-translate-x-1 group-hover:text-st-oxide sm:text-base md:text-lg lg:text-[15px] xl:text-lg">
                         {l.v} {l.ext ? '↗' : '→'}
                         {l.ext && <span className="sr-only"> (opens in a new tab)</span>}
                       </span>
@@ -76,7 +79,7 @@ export function Contact() {
                 ))}
               </ul>
             </div>
-            <Reveal delay={100} className="dark-surface border border-st-ink bg-st-ink p-6 text-st-paper md:p-8 lg:col-span-7">
+            <Reveal delay={100} className={`dark-surface bg-st-ink py-8 text-st-paper lg:col-span-7 lg:py-10 ${PAD}`}>
               <p className="mb-6 font-mono text-[11px] uppercase tracking-[0.16em] text-st-paper/60">
                 <span className="text-st-oxide-light">●</span> Send a message
               </p>
@@ -110,8 +113,8 @@ export function Footer() {
             </p>
             <p className="pb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-st-mute">Business development · Upwork operations</p>
           </div>
-          <div className="mt-12 grid gap-px border border-st-line bg-st-line md:grid-cols-3">
-            <nav aria-label="Footer" className="bg-st-bg p-5">
+          <div className={`mt-12 grid gap-px border-y border-st-line bg-st-line md:grid-cols-3 ${BLEED}`}>
+            <nav aria-label="Footer" className={`bg-st-bg py-5 ${PAD}`}>
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Index</p>
               <ol className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2">
                 <li>
@@ -128,7 +131,7 @@ export function Footer() {
                 ))}
               </ol>
             </nav>
-            <div className="bg-st-bg p-5">
+            <div className={`bg-st-bg py-5 ${PAD}`}>
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Elsewhere</p>
               <ul className="mt-4 space-y-2 font-mono text-[11px] uppercase tracking-[0.12em]">
                 {LINKS.map((l) => (
@@ -140,10 +143,11 @@ export function Footer() {
                 ))}
               </ul>
             </div>
-            <div className="bg-st-bg p-5">
+            <div className={`bg-st-bg py-5 ${PAD}`}>
               <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Local time</p>
-              <p className="mt-4 font-mono text-3xl tabular-nums tracking-tight md:text-4xl" aria-live="off">
-                {time ?? '--:--:--'}
+              <p className="mt-5">
+                <DotText text={time ?? '--:--:--'} className="h-[28px] max-w-full lg:h-[36px]" />
+                <span className="sr-only">{time ? `${time.slice(0, 5)} in Pakistan` : ''}</span>
               </p>
               <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-st-mute">Pakistan · PKT · UTC+5</p>
             </div>

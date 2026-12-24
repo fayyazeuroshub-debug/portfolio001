@@ -24,7 +24,7 @@ function niceMax(v: number) {
   if (v <= 0) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
   const n = v / p;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 3 ? 3 : n <= 5 ? 5 : 10) * p;
 }
 
 export function Legend({ series }: { series: Series[] }) {
@@ -107,8 +107,11 @@ export function ChartFrame({
 
 type Datum = Record<string, string | number | null>;
 
-/** Grouped vertical bars on one shared axis. */
-export function BarChart({ data, xKey, series, height = 220 }: { data: Datum[]; xKey: string; series: Series[]; height?: number }) {
+/** Shows every label, or every second one where they would run into each other. */
+const labelStep = (room: number) => (room < 40 ? 2 : 1);
+
+/** Grouped vertical bars on one shared axis. `play` false holds the bars down; true lets them rise one after another. */
+export function BarChart({ data, xKey, series, height = 220, play }: { data: Datum[]; xKey: string; series: Series[]; height?: number; play?: boolean }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const pad = { l: 30, r: 8, t: 10, b: 26 };
@@ -149,10 +152,11 @@ export function BarChart({ data, xKey, series, height = 220 }: { data: Datum[]; 
                     key={s.key}
                     d={`M${x},${y(0)} v${-(h - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${h - r} z`}
                     fill={s.color}
+                    style={play === undefined ? undefined : { transformBox: 'fill-box', transformOrigin: '50% 100%', transform: play ? 'none' : 'scaleY(0)', transition: `transform .8s cubic-bezier(.2,.8,.2,1) ${play ? i * 55 + j * 90 : 0}ms` }}
                   />
                 );
               })}
-              <text x={pad.l + band * i + band / 2} y={height - 8} textAnchor="middle" fontSize="10" fill="var(--axis)">{String(d[xKey])}</text>
+              {i % labelStep(band) === 0 && <text x={pad.l + band * i + band / 2} y={height - 8} textAnchor="middle" fontSize="10" fill="var(--axis)">{String(d[xKey])}</text>}
             </g>
           );
         })}
@@ -173,8 +177,8 @@ export function BarChart({ data, xKey, series, height = 220 }: { data: Datum[]; 
   );
 }
 
-/** Single- or multi-line chart with a crosshair tooltip. */
-export function LineChart({ data, xKey, series, height = 200 }: { data: Datum[]; xKey: string; series: Series[]; height?: number }) {
+/** Single- or multi-line chart with a crosshair tooltip. `play` works as in BarChart: the line draws itself. */
+export function LineChart({ data, xKey, series, height = 200, play }: { data: Datum[]; xKey: string; series: Series[]; height?: number; play?: boolean }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const pad = { l: 30, r: 12, t: 12, b: 26 };
@@ -215,13 +219,13 @@ export function LineChart({ data, xKey, series, height = 200 }: { data: Datum[];
           });
           return (
             <g key={s.key}>
-              <path d={path} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-              {pts.map((p, i) => p && <circle key={i} cx={p[0]} cy={p[1]} r={hover === i ? 5 : 3} fill={s.color} stroke="var(--paper-ring, #fbf8f2)" strokeWidth="2" />)}
+              <path d={path} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" {...(play === undefined ? {} : { pathLength: 1, strokeDasharray: 1, strokeDashoffset: play ? 0 : 1, style: { transition: play ? 'stroke-dashoffset 1.4s cubic-bezier(.4,0,.2,1) .2s' : undefined } })} />
+              {pts.map((p, i) => p && <circle key={i} cx={p[0]} cy={p[1]} r={hover === i ? 5 : 3} fill={s.color} stroke="var(--paper-ring, #fbf8f2)" strokeWidth="2" style={play === undefined ? undefined : { opacity: play ? 1 : 0, transition: `opacity .3s ease ${play ? 250 + i * 120 : 0}ms` }} />)}
             </g>
           );
         })}
         {data.map((d, i) => (
-          <text key={i} x={x(i)} y={height - 8} textAnchor="middle" fontSize="10" fill="var(--axis)">{String(d[xKey])}</text>
+          i % labelStep(iw / data.length) === 0 && <text key={i} x={x(i)} y={height - 8} textAnchor="middle" fontSize="10" fill="var(--axis)">{String(d[xKey])}</text>
         ))}
         {hover != null && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + ih} stroke="var(--axis)" strokeOpacity="0.35" strokeDasharray="3 3" />}
       </svg>
@@ -241,7 +245,7 @@ export function LineChart({ data, xKey, series, height = 200 }: { data: Datum[];
 }
 
 /** Horizontal bars with labels and values (ratings, pipeline stages). */
-export function HBars({ rows, max, color = 'var(--s1)', suffix = '' }: { rows: { label: string; value: number; hint?: string }[]; max?: number; color?: string; suffix?: string }) {
+export function HBars({ rows, max, color = 'var(--s1)', suffix = '', play = true }: { rows: { label: string; value: number; hint?: string }[]; max?: number; color?: string; suffix?: string; play?: boolean }) {
   const m = max ?? niceMax(Math.max(1, ...rows.map((r) => r.value)));
   const [hover, setHover] = useState<number | null>(null);
   return (
@@ -253,7 +257,7 @@ export function HBars({ rows, max, color = 'var(--s1)', suffix = '' }: { rows: {
             <span className="tabular-nums text-[var(--muted)]">{r.value}{suffix}</span>
           </div>
           <div className="h-2 w-full rounded-full bg-[var(--grid)]">
-            <div className="h-2 rounded-full transition-[width] duration-700" style={{ width: `${(r.value / m) * 100}%`, background: color }} />
+            <div className="h-2 rounded-full transition-[width] duration-700" style={{ width: play ? `${(r.value / m) * 100}%` : 0, background: color, transitionDelay: `${i * 80}ms` }} />
           </div>
           {hover === i && r.hint && (
             <div className="absolute left-0 top-full z-10 mt-1 max-w-sm rounded-md bg-[var(--tip-bg)] px-2.5 py-1.5 text-[11px] text-[var(--tip-ink)] shadow-lg">{r.hint}</div>

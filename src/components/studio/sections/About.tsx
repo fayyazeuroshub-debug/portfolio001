@@ -35,17 +35,17 @@ export function About() {
     <section id="about" aria-labelledby="about-title" className="relative">
       <div className={FRAME}>
         <Marks />
-        <div className={`relative grid gap-12 ${PAD} pb-16 pt-16 sm:gap-14 md:pt-24 lg:grid-cols-12 lg:gap-0 lg:pb-28 lg:pt-32`}>
-          {/* Column divider on the 5/12 line (inside the 32px padding), with crosshairs where it meets the rules above and below. */}
-          <span aria-hidden className="pointer-events-none absolute inset-y-0 hidden w-px bg-st-line lg:block" style={{ left: 'calc(32px + (100% - 64px) * 5 / 12)' }}>
+        <div className={`relative grid gap-12 pb-16 pt-16 sm:gap-14 md:pt-24 lg:grid-cols-12 lg:gap-0 lg:pb-28 lg:pt-32`}>
+          {/* Column divider on the frame's 5/12 line, the same line as the hero's, with crosshairs where it meets the rules. */}
+          <span aria-hidden className="pointer-events-none absolute inset-y-0 left-[41.6667%] hidden w-px -translate-x-px bg-st-line lg:block">
             <Cross className="left-1/2 top-0" />
             <Cross className="left-1/2 top-full" />
           </span>
-          <div className="lg:col-span-5 lg:pr-12">
+          <div className={`${PAD} lg:col-span-5`}>
             <Portrait />
           </div>
 
-          <div className="lg:col-span-7 lg:pl-14">
+          <div className={`${PAD} lg:col-span-7`}>
             <Reveal replay>
               <Label n="02">About</Label>
             </Reveal>

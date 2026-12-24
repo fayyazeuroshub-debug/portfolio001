@@ -171,11 +171,31 @@ html.has-cursor select {
 }
 .ov-swap { animation: svc-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
-/* Opening loader: lifts away when done; without scripts it removes itself after a few seconds. */
-.mf-loader { animation: mf-loader-out 0.6s ease 3.2s forwards; }
+@keyframes sheet-fade { from { opacity: 0; } }
+/* Service cards: one side of the line illustration takes the site green on hover and focus. */
+.iso-ic polygon { transition: fill 0.35s ease; }
+.svc-card:hover .iso-ic polygon:nth-child(2),
+.svc-card:focus-visible .iso-ic polygon:nth-child(2) { fill: #1f5a43; }
+
+/* The hero's pin is sized here, not after scripts run, so About never moves while the page loads (PIN_QUERY in StudioHero). */
+@media (min-width: 1024px) and (min-height: 560px) {
+  .hero-pin { height: calc(340svh - var(--nav-h)); }
+  .hero-pin-frame { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); overflow: hidden; }
+}
+
+/* Charts start 600px wide until they are measured. Capped, so they never widen the page (and the opening grid) on phones. */
+#overview svg { max-width: 100%; }
+
+/* Opening screen: see Loader.tsx. Without scripts it removes itself after a few seconds. */
+.mf-loader { animation: mf-loader-out 0.4s ease 5s forwards; }
 .mf-loader.is-js { animation: none; }
-.mf-loader.is-done { transform: translateY(-100%); transition: transform 0.75s cubic-bezier(0.76, 0, 0.24, 1); }
+.mf-loader-ui { transition: opacity 0.24s ease; }
+.mf-loader.is-done .mf-loader-ui { opacity: 0; }
 @keyframes mf-loader-out { to { opacity: 0; visibility: hidden; } }
+.mf-loader [data-draw] { stroke-dasharray: 1; stroke-dashoffset: 1; fill-opacity: 0; animation: mf-draw 0.62s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+@keyframes mf-draw { 30% { fill-opacity: 1; } to { stroke-dashoffset: 0; fill-opacity: 1; } }
+/* The hero name waits for the opening screen to break up. */
+body:has(.mf-loader.is-run:not(.is-done)) .hero-rise { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   .mf-loader { display: none; }
@@ -203,24 +223,30 @@ html.has-cursor select {
   .status-dot::after { animation: none; }
 }
 
-/* Fine square drafting grid (opening screen). */
-.drafting-grid {
+/* Fine drafting squares: a whole number across the frame, so they meet the column rules at every width. */
+.fine-grid { --n: 12; container-type: inline-size; }
+.fine-grid > i {
+  position: absolute;
+  inset: 0;
   background-image:
-    linear-gradient(to right, rgb(27 29 26 / 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(27 29 26 / 0.055) 1px, transparent 1px);
-  background-size: 48px 48px;
-  background-position: var(--gutter) 0;
+    linear-gradient(to right, rgb(27 29 26 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(27 29 26 / 0.05) 1px, transparent 1px);
+  background-size: calc(100cqw / var(--n)) calc(100cqw / var(--n));
+}
+@media (min-width: 640px) { .fine-grid { --n: 24; } }
+@media (min-width: 1024px) {
+  .fine-grid { --n: 48; }
+  .fine-grid--7 { --n: 28; }
 }
 
-/* Monogram: the trend line redraws when the logo is hovered or focused. */
-.mf-mono-line { stroke-dasharray: 1; stroke-dashoffset: 0; }
-a:hover .mf-mono-line,
-a:focus-visible .mf-mono-line { animation: mf-trend 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
-a:hover .mf-mono-tip,
-a:focus-visible .mf-mono-tip { animation: mf-tip 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes mf-trend { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes mf-tip { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
+/* Monogram: on hover or focus the fold is shaded in and the green F opens out of it. */
+a:hover .mf-mono-fold,
+a:focus-visible .mf-mono-fold { animation: mf-fold 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+a:hover .mf-mono-f,
+a:focus-visible .mf-mono-f { animation: mf-open 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes mf-fold { from { opacity: 0.15; } to { opacity: 0.6; } }
+@keyframes mf-open { from { clip-path: inset(0 73% 0 0); } to { clip-path: inset(0); } }
 @media (prefers-reduced-motion: reduce) {
-  a:hover .mf-mono-line, a:focus-visible .mf-mono-line, a:hover .mf-mono-tip, a:focus-visible .mf-mono-tip { animation: none; }
+  a:hover .mf-mono-fold, a:focus-visible .mf-mono-fold, a:hover .mf-mono-f, a:focus-visible .mf-mono-f { animation: none; }
   #mobile-nav li { animation: none !important; }
 }

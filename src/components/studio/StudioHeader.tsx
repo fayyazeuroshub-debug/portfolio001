@@ -98,8 +98,11 @@ export function StudioHeader() {
     <header className="sticky top-0 z-50 border-b border-st-line bg-st-bg/95 text-st-ink backdrop-blur-[2px]">
       <div className="relative mx-[var(--gutter)] flex h-[55px] items-stretch border-x border-st-line">
         <a href="#top" aria-label="Muhammad Fayyaz, back to the top" className="group flex flex-none items-center gap-3 border-r border-st-line px-3 transition-colors hover:bg-st-paper focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-st-oxide sm:px-4">
-          <Monogram className="h-[26px] w-[47px] text-st-ink" />
-          <span className="hidden whitespace-nowrap font-mono text-[11.5px] uppercase tracking-[0.08em] sm:inline lg:hidden xl:inline">Muhammad Fayyaz</span>
+          <Monogram className="h-[27px] w-[39px] flex-none text-st-ink" />
+          <span className="hidden whitespace-nowrap sm:block lg:hidden xl:block">
+            <span className="block font-name text-[15.5px] font-extrabold leading-none tracking-[-0.035em]">Muhammad Fayyaz</span>
+            <span className="mt-[5px] block font-mono text-[9.5px] uppercase leading-none tracking-[0.115em] text-st-mute">Business development</span>
+          </span>
         </a>
 
         <nav aria-label="Primary" className="hidden min-w-0 flex-1 lg:flex">

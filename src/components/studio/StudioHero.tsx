@@ -9,7 +9,7 @@ import { CAR_CREDIT } from '@/data/carModel';
 import { DeskPanel } from './DeskPanel';
 import { IsoDesk } from './IsoDesk';
 import { useDamped, useOnce, useTween } from './motion';
-import { StatusDot } from './kit';
+import { Cross, FineGrid, StatusDot } from './kit';
 import type { OsView } from './StudioOS';
 
 const StudioOS = dynamic(() => import('./StudioOS').then((m) => m.StudioOS), { ssr: false });
@@ -168,10 +168,12 @@ export function StudioHero() {
   // (0.48–0.64), the text and bar step aside while the camera dives into the monitor (0.66–0.86), a short
   // hold, then the desk fades out (0.9–0.98) and the empty frame is what scrolls away into About.
   const zk = zoomOn ? smooth(0.66, 0.86, progress) : 0;
-  const leftK = zoomOn ? smooth(0.66, 0.8, progress) : 0;
-  const barK = zoomOn ? smooth(0.63, 0.7, progress) : 0;
-  // Follows the raw scroll when that is further along, so a fast scroll never carries the desk out of the pin.
-  const fadeK = zoomOn ? smooth(0.9, 0.98, Math.max(progress, scrollP)) : 0;
+  // These follow the raw scroll when that is further along, so a fast scroll never carries the text or the desk
+  // out of the pin: only the empty frame, whose lines run straight on into About.
+  const lead = Math.max(progress, scrollP);
+  const leftK = zoomOn ? smooth(0.66, 0.8, lead) : 0;
+  const barK = zoomOn ? smooth(0.63, 0.7, lead) : 0;
+  const fadeK = zoomOn ? smooth(0.9, 0.98, lead) : 0;
   const frameRef = useRef<HTMLDivElement>(null);
   const [geo, setGeo] = useState<{ cx: number; cy: number; tx: number; ty: number; s: number } | null>(null);
   useEffect(() => {
@@ -312,8 +314,8 @@ export function StudioHero() {
 
   return (
     <>
-      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} onKeyUp={onSectionKeyUp} className={`relative text-st-ink ${pinned ? 'h-[calc(340svh-56px)]' : ''}`}>
-        <div ref={frameRef} className={pinned ? 'sticky top-[56px] h-[calc(100svh-56px)] overflow-hidden' : ''}>
+      <section id="top" ref={sectionRef} aria-labelledby="hero-title" onKeyDown={onSectionKey} onKeyUp={onSectionKeyUp} className="hero-pin relative text-st-ink">
+        <div ref={frameRef} className="hero-pin-frame">
           <div className="relative mx-[var(--gutter)] flex h-full flex-col border-x border-st-line">
             {/* Drafting marks */}
             <span aria-hidden className={`${plus} -left-1.5 -top-1.5`} />
@@ -337,7 +339,7 @@ export function StudioHero() {
                       Open to new roles
                     </span>
                   </p>
-                  <h1 id="hero-title" className="mt-7 font-name text-[clamp(3rem,6vw,6.2rem)] lg:[@media(max-height:760px)]:mt-4 lg:[@media(max-height:760px)]:text-[clamp(2.75rem,5vw,4.75rem)] font-extrabold leading-[0.9] tracking-[-0.035em]">
+                  <h1 id="hero-title" className="mt-7 font-name text-[clamp(3rem,6vw,6.2rem)] lg:text-[clamp(3rem,5.6vw,6.2rem)] lg:[@media(max-height:760px)]:mt-4 lg:[@media(max-height:760px)]:text-[clamp(2.75rem,5vw,4.75rem)] font-extrabold leading-[0.9] tracking-[-0.035em]">
                     <span className="block overflow-hidden pb-1">
                       <span className="hero-rise block">Muhammad</span>
                     </span>
@@ -384,12 +386,12 @@ export function StudioHero() {
 
               {/* Right column: the drawing */}
               <div ref={drawingRef} style={fadeK > 0 ? { ...zoomStyle, opacity: 1 - fadeK, visibility: fadeK >= 1 ? 'hidden' : undefined } : zoomStyle} className={`relative min-h-0 lg:col-span-7 ${pinned ? '' : 'aspect-[10/9] border-t border-st-line lg:aspect-auto lg:border-t-0'}`}>
-                <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(22,24,27,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(22,24,27,0.045)_1px,transparent_1px)] bg-[size:32px_32px]" />
+                <FineGrid half />
                 <p className="absolute left-4 top-4 z-10 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute md:left-6 md:top-5">
                   Fig. 01 · Desk, isometric · {STAGES[stage].label}
                 </p>
                 {/* Attribution for the toy car's 3D model (CC BY 4.0). */}
-                <p className="absolute bottom-3 right-4 z-10 max-w-[80%] text-right font-mono text-[9px] leading-snug tracking-[0.04em] text-st-mute md:bottom-auto md:right-6 md:top-5 md:max-w-[55%]">
+                <p className="absolute bottom-3 right-4 z-10 max-w-[80%] text-right font-mono text-[9px] leading-snug tracking-[0.04em] text-st-mute md:bottom-auto md:right-6 md:top-5 md:max-w-[44%]">
                   Toy car after{' '}
                   <a href={CAR_CREDIT.source} target="_blank" rel="noopener noreferrer" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
                     “{CAR_CREDIT.title}”
@@ -452,10 +454,12 @@ export function StudioHero() {
 
             {/* Bottom bar: render stages, hint, scroll cue */}
             <div
-              className="relative z-10 flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line bg-st-paper px-4 py-3 sm:px-6 lg:px-8 [&>*]:[opacity:var(--hk-o,1)] [&>*]:[visibility:var(--hk-v,visible)] font-mono text-[10px] uppercase tracking-[0.14em] md:px-10"
-              style={barK > 0 ? ({ '--hk-o': 1 - barK, '--hk-v': barK >= 1 ? 'hidden' : 'visible' } as React.CSSProperties) : undefined}
+              className="relative z-10 flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-st-line px-4 py-3 sm:px-6 lg:px-8 [&>*]:[opacity:var(--hk-o,1)] [&>*]:[visibility:var(--hk-v,visible)] font-mono text-[10px] uppercase tracking-[0.14em]"
+              style={barK > 0 ? ({ backgroundColor: `rgb(249 247 242 / ${(1 - barK).toFixed(3)})`, '--hk-o': 1 - barK, '--hk-v': barK >= 1 ? 'hidden' : 'visible' } as React.CSSProperties) : { backgroundColor: '#F9F7F2' }}
             >
-              <ol className="flex items-center gap-1" aria-label="Drawing stages">
+              {/* Where the column divider meets the bar: the crosshair the About divider picks up from. */}
+              <Cross className="left-[41.6667%] top-0 hidden !opacity-100 ![visibility:visible] lg:block" />
+              <ol className="-ml-2 flex items-center gap-1" aria-label="Drawing stages">
                 {STAGES.map((s, i) => (
                   <li key={s.n}>
                     <button

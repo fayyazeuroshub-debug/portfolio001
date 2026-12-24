@@ -17,45 +17,52 @@ export const SECTIONS = [
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]['id'];
 
+/** `tools` are tools the CV lists (and Upwork) that suit each part of the work. */
 export const services = [
   {
     title: 'Lead research',
     text: 'Daily review of the Upwork job feed and invitations, filtered for fit before any time is spent on a proposal.',
     points: ['Job-feed and invite triage', 'Fit, scope and timeline checks', 'A shortlist worth bidding on'],
+    tools: ['Upwork', 'Excel', 'Google Workspace'],
   },
   {
     title: 'Prospect qualification',
     text: 'Reading each client’s history, budget signals and competition, so only real opportunities get a proposal.',
     points: ['Client history and hiring signals', 'Budget, scope and competition check', 'The best-matched profile chosen'],
+    tools: ['Upwork', 'HubSpot', 'Zoho CRM'],
   },
   {
     title: 'Tailored proposals',
     text: 'Proposals built from the client’s requirements: their problem first, then a clear, relevant plan.',
     points: ['Requirement analysis', 'Problem-first structure', 'Profile-specific positioning'],
+    tools: ['ChatGPT', 'Grammarly AI', 'Google Workspace'],
   },
   {
     title: 'Follow-ups',
     text: 'Timely, personalised follow-ups that keep active threads moving instead of letting them go cold.',
     points: ['Daily thread monitoring', 'Personalised messages', 'Meetings booked when a lead is ready'],
+    tools: ['Upwork', 'Slack', 'Calendly'],
   },
   {
     title: 'Pipeline management',
     text: 'Every opportunity tracked from invite to discussion, with daily end-of-day reporting.',
     points: ['Invite and bid tracking', 'Stage updates for each lead', 'Daily EOD reports'],
+    tools: ['HubSpot', 'Trello', 'Notion', 'Excel'],
   },
   {
     title: 'Client coordination',
     text: 'Clear communication between the client and the internal team once work begins.',
     points: ['Stakeholder communication', 'Hand-off to the delivery team', 'Progress monitoring'],
+    tools: ['Slack', 'Google Meet', 'Asana'],
   },
 ];
 
 export const processSteps = [
-  { n: '01', title: 'Research', text: 'Scan the feed and invitations; check scope, budget, timeline and competition.' },
-  { n: '02', title: 'Qualify', text: 'Keep only the jobs that fit, and match each to the strongest profile.' },
-  { n: '03', title: 'Propose', text: 'Write a tailored proposal around the client’s actual problem.' },
-  { n: '04', title: 'Follow up', text: 'Keep every active thread moving with timely, personal follow-ups.' },
-  { n: '05', title: 'Coordinate', text: 'Hand qualified clients to the team, keep communication clear, report daily.' },
+  { n: '01', title: 'Research', text: 'Scan the feed and invitations; check scope, budget, timeline and competition.', checks: ['Job feed and invitations triaged', 'Scope, budget and timeline checked', 'Competition checked'] },
+  { n: '02', title: 'Qualify', text: 'Keep only the jobs that fit, and match each to the strongest profile.', checks: ['Client history and hiring signals read', 'Fit confirmed before any bid', 'Best-matched profile chosen'] },
+  { n: '03', title: 'Propose', text: 'Write a tailored proposal around the client’s actual problem.', checks: ['Requirements analysed', 'Client’s problem put first', 'Positioned for the chosen profile'] },
+  { n: '04', title: 'Follow up', text: 'Keep every active thread moving with timely, personal follow-ups.', checks: ['Threads monitored daily', 'Messages personalised', 'Meetings booked when a lead is ready'] },
+  { n: '05', title: 'Coordinate', text: 'Hand qualified clients to the team, keep communication clear, report daily.', checks: ['Handed off to the delivery team', 'Stakeholders kept informed', 'End-of-day report filed'] },
 ];
 
 export type Basis = 'verified' | 'cv' | 'placeholder';

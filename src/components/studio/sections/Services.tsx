@@ -2,26 +2,54 @@
 
 import { useRef, useState } from 'react';
 import { services } from '@/data/studio';
-import { FRAME, Head, Marks, PAD, Reveal, ramp, smooth, usePinnable, useRunProgress } from '../kit';
+import { BLEED, Cross, FRAME, Label, Marks, PAD, Reveal, ramp, smooth, usePinnable, useRunProgress } from '../kit';
+import { PixelHeading } from '../PixelHeading';
 import { IsoIcon } from './IsoIcons';
+import { ServiceSheet } from './ServiceSheet';
 
-const INTRO = 'Everything between an Upwork job post and a client conversation, done the same careful way every working day.';
+const TITLE = 'From prospect research to client conversation.';
+const INTRO = 'Six parts of one job, done the same careful way every working day: find the right client, understand them, write to them and stay in touch.';
 
 /**
- * 03 Services. On large screens the section pins: a file folder rises in, its cover opens on an index of
- * the six disciplines, then the folder steps back and the service cards come in. Each card opens in place.
- * Elsewhere (and with reduced motion) it is the heading and the card grid.
+ * 03 Services. On large screens the section pins: the heading arrives in pixels, then breaks into streaks as a
+ * file folder takes its place; the folder opens on an index and the six cards fill the frame. Everything follows
+ * the scroll, both ways. Elsewhere (and with reduced motion) it is the heading and the card grid.
  */
 export function Services() {
   const ref = useRef<HTMLElement>(null);
   const pin = usePinnable();
   const p = useRunProgress(ref, pin);
-
-  const rise = smooth(p, 0, 0.1);
-  const open = smooth(p, 0.12, 0.36);
-  const away = smooth(p, 0.44, 0.58);
-  const cardsK = (i: number) => smooth(p, 0.5 + i * 0.03, 0.62 + i * 0.03);
-  const hint = 1 - smooth(p, 0.05, 0.14);
+  const [sheet, setSheet] = useState<number | null>(null);
+  const from = useRef<HTMLElement | null>(null);
+  const openSheet = (i: number, el: HTMLElement) => {
+    from.current = el;
+    setSheet(i);
+  };
+  const dialog = sheet !== null && (
+    <ServiceSheet
+      i={sheet}
+      onTurn={setSheet}
+      onClose={() => {
+        setSheet(null);
+        requestAnimationFrame(() => from.current?.focus({ preventScroll: true }));
+      }}
+    />
+  );
+  const head = (leave: number) => (
+    <div className={`${BLEED} grid gap-6 lg:grid-cols-12 lg:items-end lg:gap-0`}>
+      <div className={`${PAD} lg:col-span-8`}>
+        <div style={leave > 0 ? { opacity: 1 - ramp(leave, 0, 0.4) } : undefined}>
+          <Reveal>
+            <Label n="03">Services</Label>
+          </Reveal>
+        </div>
+        <PixelHeading id="services-title" text={TITLE} leave={leave} className="mt-5 font-name text-[clamp(2.3rem,5.2vw,4.8rem)] font-extrabold leading-[0.98] tracking-[-0.035em]" />
+      </div>
+      <div className={`${PAD} text-[15px] leading-relaxed text-st-mute lg:col-span-4`} style={leave > 0 ? { opacity: 1 - ramp(leave, 0, 0.35) } : undefined}>
+        <Reveal delay={150}>{INTRO}</Reveal>
+      </div>
+    </div>
+  );
 
   if (!pin) {
     return (
@@ -29,52 +57,53 @@ export function Services() {
         <div className={`${FRAME} border-t border-st-line`}>
           <Marks />
           <div className={`${PAD} py-20 md:py-28`}>
-            <Head id="services" n="03" label="Services" title="Six disciplines, one pipeline." intro={INTRO} />
-            <Grid className="mt-12" />
+            {head(0)}
+            <Cards className={`mt-12 ${BLEED}`} onOpen={openSheet} />
           </div>
         </div>
+        {dialog}
       </section>
     );
   }
 
+  const leave = ramp(p, 0.09, 0.33);
+  const rise = smooth(p, 0.1, 0.32);
+  const open = smooth(p, 0.34, 0.5);
+  const away = smooth(p, 0.57, 0.69);
+  const cardsK = (i: number) => smooth(p, 0.6 + i * 0.035, 0.74 + i * 0.035);
+
   return (
-    <section id="services" ref={ref} aria-labelledby="services-title" className="relative h-[calc(320svh-56px)]">
+    <section id="services" ref={ref} aria-labelledby="services-title" className="relative h-[calc(400svh-56px)]">
       <div className={`${FRAME} sticky top-[56px] h-[calc(100svh-56px)] overflow-hidden border-t border-st-line`}>
         <Marks />
-        <div className={`flex h-full flex-col ${PAD} pb-8 pt-10 [@media(max-height:800px)]:pt-6`}>
-          <Head id="services" n="03" label="Services" title="Six disciplines, one pipeline." intro={INTRO} />
+        <div className={`absolute inset-x-0 top-0 z-[1] ${PAD} pt-16 [@media(max-height:800px)]:pt-10`} style={{ visibility: leave >= 1 ? 'hidden' : undefined }}>
+          {head(leave)}
+        </div>
 
-          <div className="relative mt-8 min-h-0 flex-1 [perspective:1600px]">
-            {/* The folder */}
-            <div
-              aria-hidden
-              className="absolute inset-0 grid place-items-center"
-              style={{
-                opacity: rise * (1 - away),
-                transform: `translateY(${((1 - rise) * 60).toFixed(1)}px) scale(${(1 - away * 0.12).toFixed(3)})`,
-                visibility: away >= 1 ? 'hidden' : undefined,
-              }}
-            >
-              <Folder open={open} p={p} />
-            </div>
-            <p aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-st-mute" style={{ opacity: hint * rise }}>
-              Scroll to open the file ↓
-            </p>
+        {/* The folder waits low in the frame, then takes the heading's place. */}
+        <div
+          aria-hidden
+          className="absolute inset-0 grid place-items-center [perspective:1600px]"
+          style={{ opacity: 1 - away, transform: `translateY(${((1 - rise) * 46).toFixed(2)}%) scale(${(1 - away * 0.12).toFixed(3)})`, visibility: away >= 1 ? 'hidden' : undefined }}
+        >
+          <Folder open={open} p={p} />
+        </div>
+        <p aria-hidden className="pointer-events-none absolute inset-x-0 bottom-6 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-st-mute" style={{ opacity: smooth(p, 0.2, 0.28) * (1 - smooth(p, 0.36, 0.42)) }}>
+          Scroll to open the file ↓
+        </p>
 
-            {/* The cards */}
-            <div className="absolute inset-0 flex items-center" style={{ visibility: away > 0.2 ? undefined : 'hidden' }}>
-              <Grid className="w-full" k={cardsK} />
-            </div>
-          </div>
+        <div className="absolute inset-0" style={{ visibility: away > 0.1 ? undefined : 'hidden' }}>
+          <Cards k={cardsK} onOpen={openSheet} />
         </div>
       </div>
+      {dialog}
     </section>
   );
 }
 
 /** The folder: a back with a tab, an index sheet on the left, a scope sheet on the right, and a cover hinged on the left. */
 function Folder({ open, p }: { open: number; p: number }) {
-  const lit = Math.floor(ramp(p, 0.3, 0.44) * services.length + 0.0001);
+  const lit = Math.floor(ramp(p, 0.42, 0.55) * services.length + 0.0001);
   return (
     <div className="relative h-[min(46vh,380px)] w-[min(78vw,720px)] [transform-style:preserve-3d]">
       {/* tab */}
@@ -95,7 +124,7 @@ function Folder({ open, p }: { open: number; p: number }) {
         <div className="pl-4">
           <div className="h-full rotate-[1.2deg] border border-st-line bg-st-paper p-4 shadow-sm">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Scope</p>
-            <p className="mt-3 font-name text-lg font-extrabold leading-tight tracking-tight">From job post to client conversation</p>
+            <p className="mt-3 font-name text-lg font-extrabold leading-tight tracking-tight">One card for each part of the work</p>
             <div className="mt-4 space-y-2">
               {[92, 70, 84, 58, 76].map((w, i) => (
                 <div key={i} className="h-[3px] bg-st-ink/10" style={{ width: `${w}%` }} />
@@ -119,102 +148,84 @@ function Folder({ open, p }: { open: number; p: number }) {
   );
 }
 
-/** The six service cards. `k(i)` (0–1) drives each card's entrance when the section is pinned. */
-function Grid({ className = '', k }: { className?: string; k?: (i: number) => number }) {
-  const [openI, setOpenI] = useState<number | null>(null);
+/** The six service cards, on the frame's own thirds. `k(i)` (0–1) drives each card's entrance while the section is pinned. */
+function Cards({ className = '', k, onOpen }: { className?: string; k?: (i: number) => number; onOpen: (i: number, el: HTMLElement) => void }) {
+  const face = (i: number) => {
+    const s = services[i];
+    return (
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={(e) => onOpen(i, e.currentTarget)}
+        data-cursor="Open"
+        className={`svc-card group relative flex h-full w-full flex-col justify-between gap-6 bg-st-paper px-4 py-5 text-left transition-colors duration-300 hover:bg-[#EFEADF] focus-visible:z-[1] focus-visible:bg-[#EFEADF] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-st-oxide sm:px-6 md:py-6 lg:px-8 ${k ? '' : 'min-h-[285px]'}`}
+      >
+        <span className="flex w-full items-center justify-between font-mono text-[11px] uppercase tracking-[0.16em] text-st-mute">
+          <span className="text-st-oxide">[{String(i + 1).padStart(2, '0')}]</span>
+          <span className="transition-colors group-hover:text-st-oxide group-focus-visible:text-st-oxide">Open +</span>
+        </span>
+        <IsoIcon i={i} className={`iso-ic absolute right-4 top-12 w-auto transition-transform duration-500 ease-out group-hover:-translate-y-1.5 group-focus-visible:-translate-y-1.5 sm:right-6 lg:right-8 ${k ? 'h-[clamp(56px,15vh,132px)]' : 'h-24'}`} />
+        <span className="block">
+          <span className="block font-name text-2xl font-extrabold leading-tight tracking-[-0.03em] xl:text-[1.9rem]">{s.title}</span>
+          <span className="mt-2 block max-w-[42ch] text-sm leading-relaxed text-st-mute">{s.text}</span>
+        </span>
+        {/* A rule that draws along the foot of the card on hover and focus. */}
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-st-oxide transition-transform duration-500 ease-out group-hover:scale-x-100 group-focus-visible:scale-x-100" />
+      </button>
+    );
+  };
   return (
-    <ul className={`grid gap-px border border-st-line bg-st-line sm:grid-cols-2 lg:grid-cols-3 ${className}`}>
+    <ul className={`grid gap-px bg-st-line ${k ? 'h-full grid-cols-3 grid-rows-2' : 'border-y border-st-line sm:grid-cols-2 lg:grid-cols-3'} ${className}`} style={k ? { backgroundColor: `rgb(215 209 198 / ${k(3).toFixed(3)})` } : undefined}>
       {services.map((s, i) => {
-        const v = k ? k(i) : 1;
-        const on = openI === i;
-        const body = (
-          <div className="relative h-full overflow-hidden bg-st-paper">
-            <button
-              type="button"
-              aria-expanded={on}
-              aria-controls={`svc-${i}`}
-              onClick={() => setOpenI(on ? null : i)}
-              data-cursor={on ? 'Close' : 'Open'}
-              className="group flex h-full w-full flex-col p-5 text-left transition-colors duration-300 hover:bg-st-bg focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-st-oxide md:p-6 [@media(max-height:800px)]:p-4"
-            >
-              <span className="flex w-full items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">
-                <span className="text-st-oxide">[{String(i + 1).padStart(2, '0')}]</span>
-                <span className="transition-colors group-hover:text-st-ink">{on ? 'Close −' : 'Open +'}</span>
-              </span>
-              <span className="mt-4 flex items-start justify-between gap-4">
-                <span>
-                  <span className="block font-name text-xl font-extrabold leading-tight tracking-tight md:text-[1.4rem]">{s.title}</span>
-                  <span className="mt-2 block text-sm leading-relaxed text-st-mute">{s.text}</span>
-                </span>
-                <IsoIcon i={i} className="h-16 w-20 flex-none transition-transform duration-500 group-hover:-translate-y-1 md:h-20 md:w-24 [@media(max-height:800px)]:h-12 [@media(max-height:800px)]:w-16" />
-              </span>
-            </button>
-            {/* The opened sheet slides up over the card, so nothing around it moves. */}
-            <div
-              id={`svc-${i}`}
-              role="region"
-              aria-label={`${s.title}: what it covers`}
-              hidden={!on}
-              className="absolute inset-0 flex-col [&:not([hidden])]:flex bg-st-ink p-5 text-st-paper md:p-6 [@media(max-height:800px)]:p-4"
-              style={{ animation: on ? 'svc-up .45s cubic-bezier(.2,.8,.2,1)' : undefined }}
-            >
-              <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-st-paper/60">
-                <span className="text-st-oxide-light">[{String(i + 1).padStart(2, '0')}] {s.title}</span>
-                <button type="button" onClick={() => setOpenI(null)} className="text-st-paper/80 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-st-paper">
-                  Close −
-                </button>
-              </p>
-              <ul className="mt-4 space-y-2.5">
-                {s.points.map((pt) => (
-                  <li key={pt} className="flex gap-3 text-[15px] leading-snug">
-                    <span aria-hidden className="mt-2 h-1.5 w-1.5 flex-none bg-st-oxide-light" />
-                    {pt}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        );
-        return k ? (
-          <li key={s.title} className="min-h-[180px] bg-st-paper [@media(max-height:800px)]:min-h-[150px]" style={{ opacity: v, transform: `translateY(${((1 - v) * 40).toFixed(1)}px)` }}>
-            {body}
+        if (!k)
+          return (
+            <Reveal as="li" key={s.title} delay={(i % 3) * 70} className="bg-st-paper">
+              {face(i)}
+            </Reveal>
+          );
+        const v = k(i);
+        return (
+          <li key={s.title} className="min-h-0 bg-st-paper" style={{ opacity: v, transform: `translateY(${((1 - v) * 56).toFixed(1)}px)`, clipPath: v < 1 ? `inset(0 0 ${((1 - v) * 60).toFixed(1)}% 0)` : undefined }}>
+            {face(i)}
           </li>
-        ) : (
-          <Reveal as="li" key={s.title} delay={i * 70} className="min-h-[180px] bg-st-paper">
-            {body}
-          </Reveal>
         );
       })}
     </ul>
   );
 }
 
-/** A statement between Services and Process: one line from the hero, filling word by word with the scroll. */
+/** A statement between Services and Workflow: its words fill with the scroll over the frame's grid, then a double rule underlines it. */
 export function Statement() {
   const ref = useRef<HTMLElement>(null);
   const pin = usePinnable();
   const p = useRunProgress(ref, pin);
-  const text = 'From job post to client conversation: lead research, qualification, tailored proposals and steady follow-up, run as one pipeline.';
-  const words = text.split(' ');
-  const lit = pin ? Math.round(ramp(p, 0.08, 0.8) * words.length) : words.length;
+  const words = 'Researched first. Tailored every time. Followed up on time.'.split(' ');
+  const fill = pin ? ramp(p, 0.06, 0.72) * words.length : words.length;
+  const line = pin ? smooth(p, 0.7, 0.92) : 1;
   return (
     <section ref={ref} aria-label="Statement" className={pin ? 'relative h-[calc(200svh-56px)]' : 'relative'}>
       <div className={`${FRAME} ${pin ? 'sticky top-[56px] h-[calc(100svh-56px)]' : ''} overflow-hidden border-t border-st-line`}>
-        {/* drafting grid */}
+        <Marks />
+        {/* The twelve columns, two at a time, with a crosshair where the middle one meets the rule. */}
         <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-6">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="border-r border-st-line/60 last:border-r-0" />
+            <div key={i} className="origin-top border-r border-st-line/60 last:border-r-0" style={pin ? { transform: `scaleY(${smooth(p, i * 0.03, 0.2 + i * 0.03).toFixed(3)})` } : undefined} />
           ))}
         </div>
-        <div className={`relative flex h-full items-center ${PAD} py-24`}>
-          <p className="max-w-[18ch] font-name text-[clamp(2.2rem,5.4vw,5.2rem)] font-extrabold leading-[1] tracking-[-0.04em] md:max-w-[22ch]">
+        <Cross className="left-1/2 top-0" />
+        <div className={`relative flex h-full flex-col items-center justify-center ${PAD} py-24 text-center`}>
+          <p className="max-w-[17ch] font-name text-[clamp(2.2rem,6vw,5.8rem)] font-extrabold leading-[1] tracking-[-0.04em]">
             {words.map((w, i) => (
-              <span key={i} className="transition-colors duration-300" style={{ color: i < lit ? undefined : 'rgb(27 29 26 / 0.16)' }}>
+              <span key={i} style={{ color: `rgb(27 29 26 / ${(0.16 + 0.84 * Math.min(1, Math.max(0, fill - i))).toFixed(3)})` }}>
                 {w}
                 {i < words.length - 1 ? ' ' : ''}
               </span>
             ))}
           </p>
+          <span aria-hidden className="mt-10 block w-[min(60%,340px)] space-y-1">
+            <span className="block h-[2px] origin-left bg-st-oxide" style={{ transform: `scaleX(${line})` }} />
+            <span className="block h-px origin-right bg-st-oxide/60" style={{ transform: `scaleX(${line})` }} />
+          </span>
         </div>
       </div>
     </section>
