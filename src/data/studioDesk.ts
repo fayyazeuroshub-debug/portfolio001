@@ -33,7 +33,7 @@ export type DeskObject = {
   action: string;
   target: DeskTarget;
   /** Only reachable while this drawer is open. */
-  inside?: 'drawer-top' | 'drawer-bottom';
+  inside?: 'drawer-top' | 'drawer-bottom' | 'drawer-low';
 };
 
 /** One verified line shown beside an object on hover or focus (large screens). */
@@ -50,9 +50,9 @@ export const DESK_PEEK: Record<string, string> = {
   books: 'Skills · education · languages (from the CV)',
   papers: 'Bidding log · 760 bids, 20 Jan – 1 Oct 2026',
   car: 'Toy car · drag along its lane, or ← → Home End',
-  'drawer-top': 'Top drawer · the CV folder',
-  'drawer-bottom': 'Middle drawer · the case files',
-  'drawer-low': 'Bottom drawer · spare stationery',
+  'drawer-top': 'Bids · CV folder, proposal folio',
+  'drawer-bottom': 'Clients · case files, contact cards',
+  'drawer-low': 'Notes · skills books, notebook, pens',
   cv: 'CV folder · experience, skills, download',
   casefiles: 'Case files · work with its evidence',
 };
@@ -61,19 +61,20 @@ export const DESK_OBJECTS: DeskObject[] = [
   { id: 'monitor', key: 'A', name: 'Monitor', action: 'Open the portfolio overview', target: 'home' },
   { id: 'calendar', key: 'B', name: 'Calendar', action: 'Open the verified report', target: 'overview' },
   { id: 'map', key: 'C', name: 'Lead map', action: 'Open services', target: 'services' },
-  { id: 'folio', key: 'D', name: 'Proposal folio', action: 'Open the process', target: 'process' },
-  { id: 'keyboard', key: 'E', name: 'Keyboard', action: 'Show the desk keys', target: 'keys' },
-  { id: 'notebook', key: 'F', name: 'Notebook', action: 'Write a note', target: 'notes' },
-  { id: 'card', key: 'G', name: 'Card stand', action: 'Open contact', target: 'contact' },
-  { id: 'lamp', key: 'H', name: 'Desk lamp', action: 'Turn the lamp on or off', target: 'lamp' },
-  { id: 'books', key: 'K', name: 'Book stack', action: 'Read skills, education and languages', target: 'books' },
-  { id: 'papers', key: 'L', name: 'Pipeline papers', action: 'Read the dated bidding results', target: 'papers' },
-  { id: 'car', key: 'M', name: 'Toy car', action: 'Drag it along the desk, or use the arrow keys, Home and End', target: 'car' },
-  { id: 'drawer-top', key: 'I', name: 'Top drawer', action: 'Open or close the top drawer', target: 'drawer-top' },
-  { id: 'drawer-bottom', key: 'J', name: 'Middle drawer', action: 'Open or close the middle drawer', target: 'drawer-bottom' },
-  { id: 'drawer-low', key: 'N', name: 'Bottom drawer', action: 'Open or close the bottom drawer', target: 'drawer-low' },
-  { id: 'cv', key: 'I1', name: 'CV folder', action: 'Open the CV', target: 'cv', inside: 'drawer-top' },
+  { id: 'keyboard', key: 'D', name: 'Keyboard', action: 'Show the desk keys', target: 'keys' },
+  { id: 'papers', key: 'E', name: 'Pipeline papers', action: 'Read the dated bidding results', target: 'papers' },
+  { id: 'lamp', key: 'F', name: 'Desk lamp', action: 'Turn the lamp on or off', target: 'lamp' },
+  { id: 'car', key: 'G', name: 'Toy car', action: 'Drag it along the desk, or use the arrow keys, Home and End', target: 'car' },
+  { id: 'drawer-top', key: 'H', name: 'Bids drawer', action: 'Open or close the top drawer', target: 'drawer-top' },
+  { id: 'drawer-bottom', key: 'J', name: 'Clients drawer', action: 'Open or close the middle drawer', target: 'drawer-bottom' },
+  { id: 'drawer-low', key: 'K', name: 'Notes drawer', action: 'Open or close the bottom drawer', target: 'drawer-low' },
+  // Kept in the drawers, so the desk top holds only what is in use.
+  { id: 'cv', key: 'H1', name: 'CV folder', action: 'Open the CV', target: 'cv', inside: 'drawer-top' },
+  { id: 'folio', key: 'H2', name: 'Proposal folio', action: 'Open the process', target: 'process', inside: 'drawer-top' },
   { id: 'casefiles', key: 'J1', name: 'Case files', action: 'Open the case files', target: 'cases', inside: 'drawer-bottom' },
+  { id: 'card', key: 'J2', name: 'Contact cards', action: 'Open contact', target: 'contact', inside: 'drawer-bottom' },
+  { id: 'books', key: 'K1', name: 'Skills books', action: 'Read skills, education and languages', target: 'books', inside: 'drawer-low' },
+  { id: 'notebook', key: 'K2', name: 'Notebook', action: 'Write a note', target: 'notes', inside: 'drawer-low' },
 ];
 
 export const deskObject = (id: string) => DESK_OBJECTS.find((o) => o.id === id);
@@ -96,10 +97,10 @@ export const DESK_STAGES = [
  */
 export const DESK_KEYS: { key: string; label: string; object: string }[] = [
   { key: 'M', label: 'Open the monitor (portfolio overview)', object: 'monitor' },
-  { key: 'B', label: 'Open the book stack', object: 'books' },
+  { key: 'B', label: 'Open the skills books (bottom drawer)', object: 'books' },
   { key: 'P', label: 'Open the pipeline papers', object: 'papers' },
   { key: 'L', label: 'Switch the lamp on or off', object: 'lamp' },
-  { key: 'D', label: 'Open or close the top drawer (CV)', object: 'drawer-top' },
+  { key: 'D', label: 'Open or close the bids drawer (CV, proposal)', object: 'drawer-top' },
   { key: '← →', label: 'Drive the toy car (when it is focused)', object: 'car' },
 ];
 

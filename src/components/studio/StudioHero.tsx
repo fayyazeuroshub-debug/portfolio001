@@ -32,7 +32,11 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 type DrawerId = 'drawer-top' | 'drawer-bottom' | 'drawer-low';
-const INSIDE: Record<DrawerId, string> = { 'drawer-top': 'the CV folder', 'drawer-bottom': 'the case files', 'drawer-low': 'spare stationery' };
+const INSIDE: Record<DrawerId, string> = {
+  'drawer-top': 'CV, proposal',
+  'drawer-bottom': 'case files, cards',
+  'drawer-low': 'books, notebook',
+};
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -75,6 +79,8 @@ export function StudioHero() {
   const intro = useOnce(seen, 1500);
   const opener = useRef<Element | null>(null);
   const panelOpener = useRef<Element | null>(null);
+  const fetching = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(fetching.current), []);
 
   const openTop = useTween(drawer === 'drawer-top' ? 1 : 0, 520);
   const openBottom = useTween(drawer === 'drawer-bottom' ? 1 : 0, 520);
@@ -234,6 +240,16 @@ export function StudioHero() {
   };
 
   const activate = (obj: DeskObject, el: Element | null) => {
+    // Something kept in a closed drawer: open the drawer first, then the thing itself.
+    if (obj.inside && drawer !== obj.inside) {
+      setDrawer(obj.inside);
+      clearTimeout(fetching.current);
+      fetching.current = setTimeout(() => activateNow(obj, document.querySelector(`[data-desk="${obj.id}"]`) ?? el), reduced() ? 0 : 620);
+      return;
+    }
+    activateNow(obj, el);
+  };
+  const activateNow = (obj: DeskObject, el: Element | null) => {
     if (obj.target === 'car') {
       // A tap or Enter drives it forward one step; at the far end it backs up one step. Taps while it is
       // still moving are ignored.
@@ -261,7 +277,7 @@ export function StudioHero() {
     if (obj.target === 'drawer-top' || obj.target === 'drawer-bottom' || obj.target === 'drawer-low') {
       const next = drawer === obj.target ? null : obj.target;
       setDrawer(next);
-      setAnnounce(next ? `${obj.name} open. Inside: ${INSIDE[next]}.` : `${obj.name} closed.`);
+      setAnnounce(next ? `${obj.name} open: ${INSIDE[next]}.` : `${obj.name} closed.`);
       return;
     }
     opener.current = el;
@@ -480,7 +496,7 @@ export function StudioHero() {
                   </li>
                 ))}
               </ol>
-              <p className="hidden text-st-mute md:block">Select the screen, keyboard, books, papers, lamp or drawers · drag the toy car</p>
+              <p className="hidden text-st-mute md:block">Select the screen, papers or lamp · open a drawer · drag the toy car</p>
               <p aria-live="polite" className="text-st-oxide">
                 {announce || (pinned && stage < 2 ? 'Scroll to render ↓' : `Verified report · ${REPORT_PERIOD}`)}
               </p>

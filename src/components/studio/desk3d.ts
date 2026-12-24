@@ -543,56 +543,69 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       g.fillStyle = INK;
       g.font = `2.1px ${MONO()}`;
       g.textAlign = 'center';
-      g.fillText(['CV', 'CASES', 'SPARES'][i], 4.8, 2.55);
+      g.fillText(['BIDS', 'CLIENTS', 'NOTES'][i], 4.8, 2.55);
     }, o).mesh;
     ob.group.add(inner, front, handle, tag);
     // The clickable outline is the front only.
     ob.hit = [front, handle];
     return ob;
   });
-  // What is inside: the CV folder, the case files, and spare stationery. Each rides with its drawer.
-  const cvObj = object('cv', W(30, 56, 60), { shown: () => st.openTop > 0.02 });
+  // What is inside rides with its drawer: what goes into a bid, what belongs to clients, what is kept for reference.
+  const contents: DeskObj[][] = [[], [], []];
+  /** How far each drawer is out (0–1): opened, or eased out a little under the pointer. */
+  const pull = [0, 0, 0];
+  const peek = [new Damp(0, 9), new Damp(0, 9), new Damp(0, 9)];
+  /** Put an object away: its origin moves to a place in drawer `i`. */
+  const stow = (ob: DeskObj, i: number, at?: [number, number, number], scale = 1) => {
+    if (at) ob.base.copy(W(...at));
+    ob.group.scale.setScalar(scale);
+    ob.shown = () => pull[i] > 0.02;
+    contents[i].push(ob);
+  };
+  // Top drawer: the CV folder (the proposal folio sits beside it, below).
+  const cvObj = object('cv', W(20, 61, 60));
   {
     const o = cvObj.group.position;
-    cvObj.group.add(box([14, 46, 42, 72, 59.4, 60.6], STEEL, { origin: o, rough: 0.5, r: 0.3 }));
-    cvObj.group.add(box([15, 45.2, 43, 71.2, 60.6, 61.4], SHEET, { origin: o, rough: 0.95, r: 0.1 }));
-    cvObj.group.add(box([14, 46, 42, 72, 61.4, 62.2], '#1f5a43', { origin: o, rough: 0.55, r: 0.3 }));
+    cvObj.group.add(box([10.5, 29, 49, 74, 59.4, 60.6], STEEL, { origin: o, rough: 0.5, r: 0.3 }));
+    cvObj.group.add(box([11.2, 28.4, 49.8, 73.2, 60.6, 61.4], SHEET, { origin: o, rough: 0.95, r: 0.1 }));
+    cvObj.group.add(box([10.5, 29, 49, 74, 61.4, 62.2], OXIDE, { origin: o, rough: 0.55, r: 0.3 }));
     cvObj.group.add(
-      decal('top', [19, 47, 62.2], 18, 11, (g) => {
+      decal('top', [13, 54, 62.2], 13.5, 9, (g) => {
         g.fillStyle = SHEET;
-        g.fillRect(0, 0, 18, 11);
+        g.fillRect(0, 0, 13.5, 9);
         g.fillStyle = INK;
-        g.font = `600 5.6px ${DISPLAY()}`;
-        g.fillText('CV', 2, 7.4);
+        g.font = `600 5.4px ${DISPLAY()}`;
+        g.fillText('CV', 2, 6.4);
       }, o).mesh,
     );
+    stow(cvObj, 0);
   }
-  const caseObj = object('casefiles', W(30, 56, 45), { shown: () => st.openBottom > 0.02 });
+  // Middle drawer: the case files (the contact cards sit beside them, below).
+  const caseObj = object('casefiles', W(20, 61, 45));
   {
     const o = caseObj.group.position;
-    ['#2f5d47', STEEL, '#b9ab95'].forEach((c, i) => caseObj.group.add(box([13 + i, 44 + i, 43 - i, 73 - i, 43.6 + i * 1.7, 45.1 + i * 1.7], c, { origin: o })));
+    ['#2f5d47', STEEL, '#b9ab95'].forEach((c, i) => caseObj.group.add(box([10 + i, 28.5 + i, 51 - i, 74.5 - i, 43.6 + i * 1.7, 45.1 + i * 1.7], c, { origin: o })));
     caseObj.group.add(
-      decal('top', [18, 47.5, 48.5], 20, 8, (g) => {
+      decal('top', [14.5, 54, 48.5], 14, 6.5, (g) => {
         g.fillStyle = SHEET;
-        g.fillRect(0, 0, 20, 8);
+        g.fillRect(0, 0, 14, 6.5);
         g.fillStyle = INK;
-        g.font = `3.6px ${MONO()}`;
-        g.fillText('CASES', 3, 5.2);
+        g.font = `3px ${MONO()}`;
+        g.fillText('CASES', 2.5, 4.3);
       }, o).mesh,
     );
+    stow(caseObj, 1);
   }
-  const spares = object('spares', W(30, 56, 29), { shown: () => st.openLow > 0.02 });
+  // Bottom drawer: pens, sticky notes and a stapler behind the books and the notebook (below).
+  const spares = object('spares', W(30, 41, 29));
   {
     const o = spares.group.position;
-    // Sticky notes, a box of cards, markers and a stapler.
-    ['#d9c27a', '#9db8a4', '#d6a48c'].forEach((c, i) => spares.group.add(box([13, 22, 46 + i * 9.4, 54.4 + i * 9.4, 27.8, 30.4 - i * 0.5], c, { origin: o, rough: 0.95, r: 0.15 })));
-    spares.group.add(box([26, 37, 60, 72, 27.8, 32.6], SHEET, { origin: o, rough: 0.9 }));
-    spares.group.add(box([25.6, 37.4, 59.6, 66, 27.7, 33], OXIDE, { origin: o, rough: 0.7 }));
-    [OXIDE, INK, '#9a3a20'].forEach((c, i) => spares.group.add(rod([26, 48 + i * 2.6, 28.8], [38, 48.6 + i * 2.6, 28.8], 0.9, c, o)));
-    spares.group.add(box([41, 45, 50, 66, 27.8, 29], STEEL, { origin: o, rough: 0.4, metal: 0.4 }));
-    spares.group.add(box([41.3, 44.7, 50, 65, 30, 32], STEEL, { origin: o, rough: 0.4, metal: 0.4, r: 0.8 }));
+    ['#d9c27a', '#9db8a4'].forEach((c, i) => spares.group.add(box([10.5 + i * 8.4, 17.5 + i * 8.4, 38.6, 45.6, 27.8, 30 - i * 0.6], c, { origin: o, rough: 0.95, r: 0.15 })));
+    [OXIDE, INK, '#9a7b3a'].forEach((c, i) => spares.group.add(rod([28.5, 39.6 + i * 2.5, 28.7], [41, 40 + i * 2.5, 28.7], 0.8, c, o)));
+    spares.group.add(box([44, 47.6, 37, 46.4, 27.8, 28.8], STEEL, { origin: o, rough: 0.4, metal: 0.4 }));
+    spares.group.add(box([44.3, 47.3, 37, 45.8, 29.4, 31.2], STEEL, { origin: o, rough: 0.4, metal: 0.4, r: 0.8 }));
+    stow(spares, 2);
   }
-  const drawerContents = [cvObj, caseObj, spares];
 
   // Book stack: three books; the hovered one lifts, and the top cover opens when the stack is opened.
   const books = object('books', W(21, 21, 81));
@@ -631,7 +644,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
           decal('top', [b[0] + 3, b[2] + 4, b[5]], 14, 6, (gx) => {
             gx.fillStyle = INK;
             gx.font = `2.6px ${MONO()}`;
-            gx.fillText('SKILLS · CV', 0.5, 3.6);
+            gx.fillText('SKILLS', 0.5, 3.6);
           }, c0).mesh,
         );
         cover = hinge;
@@ -648,6 +661,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       bookMeshes.push(g);
     });
   }
+  stow(books, 2, [20, 56.8, 31.6], 0.76);
   const bookLift = [new Damp(0, 14), new Damp(0, 14), new Damp(0, 14)];
   const coverOpen = new Damp(0, 7);
 
@@ -856,6 +870,9 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     disposables.push(scr.geometry, scr.material as THREE.Material);
   }
 
+  // The calendar stands at the back left, clear of the working area.
+  calendar.base.copy(W(21, 23, 80));
+
   // Card holder: a steel block with a slot; the cards lean back in it and the front card rises on hover.
   const card = object('card', W(118, 22, 80.5));
   const cardFront = new THREE.Group();
@@ -885,6 +902,11 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
         });
       }, pivot).mesh,
     );
+    // A box of contact cards behind it.
+    card.group.add(box([111, 125, 5, 14, 76, 79], '#d8cfbf', { origin: o, rough: 0.8 }));
+    card.group.add(box([111.8, 124.2, 5.7, 13.3, 78.4, 79.6], SHEET, { origin: o, rough: 0.95, r: 0.1 }));
+    card.group.add(box([111, 125, 5, 8, 76, 80.2], OXIDE, { origin: o, rough: 0.7 }));
+    stow(card, 1, [41, 62, 48.1]);
   }
 
   // Keyboard: a full board whose keycaps are separate, so each one presses down on its own.
@@ -985,76 +1007,43 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       notebook.group.add(ring);
     }
     notebook.hit = [notebook.group.children[0], notebook.group.children[1], nbCover];
+    stow(notebook, 2, [40.4, 57.2, 28.6], 0.78);
   }
 
-  // Proposal folio: a cover hinged at the back edge over a printed sheet (the process).
-  const folio = object('folio', W(112, 70, 76.7));
+  // Proposal folio, beside the CV: a cover hinged on its left edge over a printed sheet (the process).
+  const folio = object('folio', W(40.5, 61.5, 60));
   let folioCover: THREE.Group;
   const folioOpen = new Damp(0, 7);
   {
     const o = folio.group.position;
-    folio.group.add(box([98, 126, 63, 77, 76, 76.6], '#1d3a2d', { origin: o }));
+    folio.group.add(box([31.5, 49.5, 49, 74, 59.4, 60], '#1d3a2d', { origin: o }));
     folio.group.add(
-      decal('top', [99.5, 64, 76.6], 25, 12, (g) => {
+      decal('top', [32.5, 50, 60], 16, 23, (g) => {
         g.fillStyle = SHEET;
-        g.fillRect(0, 0, 25, 12);
+        g.fillRect(0, 0, 16, 23);
+        g.fillStyle = OXIDE;
+        g.font = `1.6px ${MONO()}`;
+        g.fillText('PROPOSAL', 1.4, 3);
         g.fillStyle = INK;
-        g.font = `1.7px ${MONO()}`;
-        g.fillText('PROCESS', 1.2, 2.4);
-        processSteps.forEach((s, i) => g.fillText(`${s.n} ${s.title}`, 1.2, 4.6 + i * 1.6));
+        processSteps.forEach((st, i) => g.fillText(`${st.n} ${st.title}`, 1.4, 7 + i * 3));
       }, o).mesh,
     );
     folioCover = new THREE.Group();
-    folioCover.position.copy(W(112, 63, 77).sub(o));
+    const c0 = W(31.5, 61.5, 60.4);
+    folioCover.position.copy(c0).sub(o);
     folio.group.add(folioCover);
-    const c0 = W(112, 63, 77);
-    folioCover.add(box([98, 126, 63, 77, 76.6, 77.4], '#24473a', { origin: c0 }));
+    folioCover.add(box([31.5, 49.5, 49, 74, 60.05, 60.9], '#24473a', { origin: c0 }));
     folioCover.add(
-      decal('top', [101, 65, 77.4], 22, 10, (g) => {
-        g.strokeStyle = 'rgba(255,228,205,0.6)';
-        g.lineWidth = 0.15;
-        g.strokeRect(0.1, 0.1, 21.8, 9.8);
+      decal('top', [34, 51, 60.9], 13, 7, (g) => {
+        g.fillStyle = SHEET;
+        g.fillRect(0, 0, 13, 7);
+        g.fillStyle = INK;
+        g.font = `1.9px ${MONO()}`;
+        g.fillText('PROPOSAL', 1.6, 4.2);
       }, c0).mesh,
     );
+    stow(folio, 0);
   }
-
-  // Mug (decor): a wisp of steam rises while the pointer is over it.
-  const mug = object('mug', W(140, 56, 81));
-  const steam: THREE.Mesh[] = [];
-  {
-    const o = mug.group.position;
-    // A turned ceramic body: foot ring, slightly flared wall, rolled lip, hollow inside.
-    const profile = [
-      [0, 0], [3.55, 0], [3.85, 0.15], [3.95, 0.55], [4.05, 5], [4.15, 9.6], [4.05, 10], [3.75, 10], [3.62, 9.6], [3.5, 1.3], [0, 1.3],
-    ].map(([r, h]) => new THREE.Vector2(r, h));
-    const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), lit('#f1ede5', { rough: 0.38 }));
-    (body.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-    body.position.copy(W(140, 56, 76).sub(o));
-    register(body, { line: paperBasic(), render: body.material as THREE.Material }, { edges: 40, outline: true });
-    mug.group.add(body);
-    const coffee = new THREE.Mesh(new THREE.CircleGeometry(3.6, 32), lit('#3a2a20', { rough: 0.2 }));
-    coffee.rotation.x = -Math.PI / 2;
-    coffee.position.copy(W(140, 56, 84.4).sub(o));
-    coffee.userData.mats = { line: null, render: coffee.material };
-    all.push({ mesh: coffee, mats: coffee.userData.mats });
-    mug.group.add(coffee);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.62, 10, 22, Math.PI), lit('#f1ede5', { rough: 0.38 }));
-    handle.position.copy(W(144, 56, 81).sub(o));
-    handle.rotation.z = -Math.PI / 2;
-    register(handle, { line: paperBasic(), render: handle.material as THREE.Material }, { edges: false, outline: true });
-    mug.group.add(handle);
-    const sg = new THREE.SphereGeometry(1.4, 10, 8);
-    disposables.push(sg);
-    for (let i = 0; i < 3; i++) {
-      const s = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
-      s.userData.k = i / 3;
-      s.raycast = () => {};
-      mug.group.add(s);
-      steam.push(s);
-    }
-  }
-  const steamOn = new Damp(0, 4);
-  let steamT = 0;
 
   // Pipeline papers: two printed sheets; the top one slides out when they are opened.
   const papers = object('papers', W(140, 38, 76.6));
@@ -1334,11 +1323,18 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     if (cam3d.step(dt, instant)) more = true;
     placeCamera();
 
+    // Drawers: how far each is out. Under the pointer a closed one eases out a little.
+    [st.openTop, st.openBottom, st.openLow].forEach((v, i) => {
+      peek[i].t = st.hover === drawers[i].id ? 0.2 : 0;
+      if (peek[i].step(dt, instant)) more = true;
+      pull[i] = Math.max(v, peek[i].v);
+    });
+
     // Entrance: each object drops in, back to front.
     const n = objs.size;
     for (const ob of objs.values()) {
       const e = st.intro >= 1 ? 1 : easeOut((st.intro - (ob.order / n) * 0.62) / 0.38);
-      ob.lift.t = st.hover === ob.id && !['desk', 'map', 'monitor', 'plant', 'mug'].includes(ob.id) ? 1.6 : 0;
+      ob.lift.t = st.hover === ob.id && !(['desk', 'map', 'monitor', 'plant'].includes(ob.id) || ob.id.startsWith('drawer')) ? 1.6 : 0;
       if (ob.id === 'car' && st.dragging) ob.lift.t = 1.2;
       if (ob.lift.step(dt, instant)) more = true;
       rest.copy(ob.base);
@@ -1348,9 +1344,8 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     }
 
     // Drawers slide along +y (world +Z) and carry what is inside.
-    [st.openTop, st.openBottom, st.openLow].forEach((v, i) => {
-      drawers[i].group.position.z += v * 32;
-      drawerContents[i].group.position.z += v * 32;
+    pull.forEach((v, i) => {
+      for (const ob of [drawers[i], ...contents[i]]) ob.group.position.z += v * 32;
     });
 
     // Books: the hovered book lifts; the cover of the top book opens while the stack is open.
@@ -1362,17 +1357,17 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     });
     coverOpen.t = st.open === 'books' ? 1 : 0;
     if (coverOpen.step(dt, instant)) more = true;
-    if (cover) cover.rotation.z = Math.min(1, coverOpen.v / 0.6) * 2.4;
+    if (cover) cover.rotation.z = Math.min(1, coverOpen.v / 0.6) * 1.9;
     bookPages.forEach((p, i) => {
       // Pages follow the cover over, one after another.
       const k = Math.min(1, Math.max(0, (coverOpen.v - 0.35 - i * 0.15) / 0.35));
-      p.rotation.z = k * k * (3 - 2 * k) * (2.3 - i * 0.12);
+      p.rotation.z = k * k * (3 - 2 * k) * (1.8 - i * 0.12);
     });
 
-    // Folio cover lifts open on its back edge; the papers' top sheet slides out.
+    // Folio cover opens on its left edge; the papers' top sheet slides out.
     folioOpen.t = st.open === 'folio' ? 1 : st.hover === 'folio' ? 0.12 : 0;
     if (folioOpen.step(dt, instant)) more = true;
-    folioCover.rotation.x = -folioOpen.v * 1.9;
+    folioCover.rotation.z = folioOpen.v * 2.2;
     sheetOut.t = st.open === 'papers' ? 1 : st.hover === 'papers' ? 0.15 : 0;
     if (sheetOut.step(dt, instant)) more = true;
     topSheet.position.set(-sheetOut.v * 4, sheetOut.v * 2.4, sheetOut.v * 9);
@@ -1386,11 +1381,11 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       const k = Math.min(1, Math.max(0, x));
       return k * k * (3 - 2 * k);
     };
-    nbCover.rotation.x = -ease(nv / 0.4) * 1.95;
+    nbCover.rotation.x = -ease(nv / 0.4) * 1.55;
     nbPages.forEach((p, i) => {
       // The top page (last added) turns first; each settles a little in front of the one before.
       const order = nbPages.length - 1 - i;
-      p.rotation.x = -ease((nv - 0.3 - order * 0.16) / 0.3) * (1.9 - order * 0.06);
+      p.rotation.x = -ease((nv - 0.3 - order * 0.16) / 0.3) * (1.5 - order * 0.06);
     });
     const above = [...nbPages, nbCover];
     nbPrint.forEach((m, k) => (m.visible = above[k].rotation.x < -0.25));
@@ -1473,21 +1468,6 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       (c.material as LineMaterial).opacity = 0.55 * st.lamp;
     });
 
-    // Steam over the mug.
-    steamOn.t = st.hover === 'mug' ? 1 : 0;
-    if (steamOn.step(dt, instant)) more = true;
-    if (steamOn.v > 0.001 && !instant) {
-      steamT += dt;
-      more = true;
-    }
-    steam.forEach((s) => {
-      const ph = (steamT * 0.5 + (s.userData.k as number)) % 1;
-      s.position.copy(W(140 + Math.sin(ph * 6 + (s.userData.k as number) * 4) * 1.2, 56, 86 + ph * 14).sub(W(140, 56, 81)));
-      s.scale.setScalar(0.6 + ph * 1.4);
-      (s.material as THREE.MeshBasicMaterial).opacity = steamOn.v * 0.5 * Math.sin(ph * Math.PI) * (mode === 'render' ? 1 : 0.6);
-      (s.material as THREE.MeshBasicMaterial).color.set(mode === 'render' ? '#ffffff' : '#cfc9bf');
-    });
-
     drawScreen(screenNow, powerNow);
     renderer.render(scene, cam);
     hullsDirty = true;
@@ -1505,8 +1485,13 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     const out = new Map<string, Pt[]>();
     scene.updateMatrixWorld();
     for (const ob of objs.values()) {
-      if (['desk', 'plant', 'mug'].includes(ob.id)) continue;
-      if (ob.shown && !ob.shown()) continue;
+      if (['desk', 'plant'].includes(ob.id)) continue;
+      // Things in a drawer can be picked once it is properly open; the ease-out under the pointer is left out
+      // of a drawer's outline, so it stays under the pointer.
+      const slot = contents.findIndex((c) => c.includes(ob)), own = drawers.indexOf(ob);
+      const opened = [st.openTop, st.openBottom, st.openLow];
+      if (slot >= 0 && opened[slot] < 0.5) continue;
+      const extra = own >= 0 ? (pull[own] - opened[own]) * 32 : 0;
       const pts: Pt[] = [];
       const lift = ob.lift.v;
       const list = ob.hit ?? [ob.group];
@@ -1521,6 +1506,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
           for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) corners[i++].set(x, y, z).applyMatrix4(m.matrixWorld);
           for (const c of corners) {
             c.y -= lift;
+            c.z -= extra;
             pts.push(toView(c));
           }
         });

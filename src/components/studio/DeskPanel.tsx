@@ -23,7 +23,7 @@ export function DeskPanel({
   onOpenReport: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const title = id === 'books' ? 'Book stack' : id === 'papers' ? 'Pipeline papers' : 'Desk keys';
+  const title = id === 'books' ? 'Skills books' : id === 'papers' ? 'Pipeline papers' : 'Desk keys';
 
   useEffect(() => {
     const el = ref.current;

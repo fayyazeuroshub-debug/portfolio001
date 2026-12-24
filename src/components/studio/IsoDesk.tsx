@@ -218,7 +218,8 @@ function buildScene(open: { top: number; bottom: number; low: number }, lamp: nu
   add({ key: 'slab', box: [0, 160, 0, 80, 73.4, 76], color: STONE });
 
   // Drawers: a thin front when closed; pulled out, the outside part of the box and its file.
-  const drawer = (id: 'drawer-top' | 'drawer-bottom' | 'drawer-low', z0: number, z1: number, o: number, label: string, file: 'cv' | 'casefiles' | null) => {
+  type Item = { key: string; id?: string; box: Box; color: string; text?: string };
+  const drawer = (id: 'drawer-top' | 'drawer-bottom' | 'drawer-low', z0: number, z1: number, o: number, label: string, items: Item[]) => {
     const d = o * 32;
     const y1 = 77.5 + d;
     add({
@@ -230,66 +231,60 @@ function buildScene(open: { top: number; bottom: number; low: number }, lamp: nu
       draw: (L) => (
         <g transform={frontM(7, y1, z1)}>
           <line x1={16} y1={3.4} x2={29} y2={3.4} stroke={L === 'render' ? STEEL : INK} strokeWidth={2.2} strokeLinecap="round" {...ns} />
-          <rect x={17.5} y={7} width={10} height={4} fill={L === 'render' ? SHEET : PAPER} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
-          <text x={22.5} y={9.9} fontSize={2.4} textAnchor="middle" fill={inkFor(L)} style={{ fontFamily: 'var(--font-mono)' }}>
+          <rect x={17} y={7} width={11} height={4} fill={L === 'render' ? SHEET : PAPER} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
+          <text x={22.5} y={9.8} fontSize={2.2} textAnchor="middle" fill={inkFor(L)} style={{ fontFamily: 'var(--font-mono)' }}>
             {label}
           </text>
         </g>
       ),
     });
-    if (o > 0.55 && file) {
-      const f = Math.min(1, (o - 0.55) / 0.35);
-      if (file === 'cv') {
-        add({
-          key: 'cv',
-          id: 'cv',
-          box: [11, 41, 82, 106, z1 + 1, z1 + 3],
-          color: STEEL,
-          opacity: f,
-          draw: (L) => (
-            <g transform={topM(11, 82, z1 + 3)} opacity={f}>
-              <rect x={4} y={4} width={14} height={9} fill={L === 'render' ? SHEET : PAPER} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
-              <text x={6} y={10.5} fontSize={5} fill={INK} style={{ fontFamily: 'var(--font-display)' }}>
-                CV
-              </text>
-            </g>
-          ),
-        });
-      } else {
-        ['#2f5d47', STEEL, '#b9ab95'].forEach((c, i) =>
-          add({ key: `case-${i}`, id: 'casefiles', box: [11 + i, 41 + i, 82 - i, 106 - i, z1 + 1 + i * 1.6, z1 + 2.6 + i * 1.6], color: c, opacity: f }),
-        );
-        add({
-          key: 'case-label',
-          id: 'casefiles',
-          opacity: f,
-          draw: (L) => (
-            <g transform={topM(13, 80, z1 + 5.8)} opacity={f}>
-              <rect x={4} y={4} width={20} height={7} fill={L === 'render' ? SHEET : PAPER} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
-              <text x={6} y={9} fontSize={3.4} fill={INK} style={{ fontFamily: 'var(--font-mono)' }}>
-                CASES
-              </text>
-            </g>
-          ),
-        });
-      }
-    }
+    if (o <= 0.55) return;
+    const f = Math.min(1, (o - 0.55) / 0.35);
+    items.forEach(({ key, id: itemId, box: [a, b, c, e, h0, h1], color, text }) =>
+      add({
+        key,
+        id: itemId,
+        box: [a, b, c, e, z1 + h0, z1 + h1],
+        color,
+        opacity: f,
+        draw: text
+          ? (L) => (
+              <g transform={topM(a, c, z1 + h1)}>
+                <rect x={2} y={4} width={text.length * 2 + 3} height={5} fill={L === 'render' ? SHEET : PAPER} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
+                <text x={3.5} y={7.6} fontSize={3} fill={INK} style={{ fontFamily: 'var(--font-mono)' }}>
+                  {text}
+                </text>
+              </g>
+            )
+          : undefined,
+      }),
+    );
   };
-  drawer('drawer-top', 57.8, 73, open.top, 'CV', 'cv');
-  drawer('drawer-bottom', 42, 57.4, open.bottom, 'CASES', 'casefiles');
-  drawer('drawer-low', 26.4, 41.7, open.low, 'SPARES', null);
+  // Top: what goes into a bid. Middle: what belongs to clients. Bottom: books, notes and pens.
+  drawer('drawer-top', 57.8, 73, open.top, 'BIDS', [
+    { key: 'cv', id: 'cv', box: [10.5, 29, 82, 106, 0.4, 2.6], color: OXIDE, text: 'CV' },
+    { key: 'folio', id: 'folio', box: [31, 49.5, 82, 106, 0.4, 2], color: '#24473a', text: 'PROPOSAL' },
+  ]);
+  drawer('drawer-bottom', 42, 57.4, open.bottom, 'CLIENTS', [
+    ...['#2f5d47', STEEL, '#b9ab95'].map((c, i): Item => ({ key: `case-${i}`, id: 'casefiles', box: [10 + i, 28 + i, 84 - i, 106 - i, 0.4 + i * 1.6, 2 + i * 1.6], color: c, text: i === 2 ? 'CASES' : undefined })),
+    { key: 'card', id: 'card', box: [35, 47, 86, 89, 0.4, 8], color: SHEET },
+    { key: 'card-box', id: 'card', box: [34, 48, 94, 104, 0.4, 4], color: '#d8cfbf' },
+  ]);
+  drawer('drawer-low', 26.4, 41.7, open.low, 'NOTES', [
+    ...['#1f5a43', STEEL, '#b9ab95'].map((c, i): Item => ({ key: `book-${i}`, id: 'books', box: [10 + i, 29 - i, 82 + i, 95 - i, 0.4 + i * 2.6, 3 + i * 2.6], color: c })),
+    { key: 'notebook', id: 'notebook', box: [32, 49, 82, 97, 0.4, 2], color: '#24272b' },
+    { key: 'notes-pad', box: [11, 18, 98.5, 105.5, 0.4, 2.2], color: '#d9c27a' },
+    { key: 'pen', box: [29, 41, 101, 102.4, 0.4, 1.6], color: OXIDE },
+  ]);
 
   // On the desk, back to front.
-  ['#1f5a43', STEEL, '#b9ab95'].forEach((c, i) =>
-    add({ key: `book-${i}`, id: 'books', box: [[8, 34, 12, 30, 76, 80], [10, 32, 13, 29, 80, 83], [9, 31, 14, 28, 83, 87]][i] as Box, color: c }),
-  );
   add({
     key: 'calendar',
     id: 'calendar',
-    box: [15, 39, 46, 56, 76, 85],
+    box: [9, 33, 18, 28, 76, 85],
     color: SHEET,
     draw: (L) => (
-      <g transform={frontM(15, 56, 85)}>
+      <g transform={frontM(9, 28, 85)}>
         <text x={2} y={4.4} fontSize={3} fill={inkFor(L)} style={{ fontFamily: 'var(--font-mono)' }}>
           15 AUG
         </text>
@@ -306,19 +301,6 @@ function buildScene(open: { top: number; bottom: number; low: number }, lamp: nu
     draw: (L) => screenArt(L, fx.screen, fx.power ?? 1),
   });
   add({
-    key: 'card',
-    id: 'card',
-    box: [112, 124, 20, 24, 76, 85],
-    color: SHEET,
-    draw: (L) => (
-      <g transform={frontM(112, 24, 85)}>
-        <line x1={1.5} y1={2.6} x2={8} y2={2.6} stroke={inkFor(L)} strokeWidth={1.6} {...ns} />
-        <line x1={1.5} y1={4.6} x2={10} y2={4.6} stroke={inkFor(L)} strokeWidth={0.8} {...ns} />
-        <line x1={1.5} y1={6.6} x2={6} y2={6.6} stroke={L === 'line' ? INK : OXIDE} strokeWidth={0.8} {...ns} />
-      </g>
-    ),
-  });
-  add({
     key: 'keyboard',
     id: 'keyboard',
     box: [50, 96, 40, 56, 76, 79],
@@ -331,38 +313,6 @@ function buildScene(open: { top: number; bottom: number; low: number }, lamp: nu
       </g>
     ),
   });
-  add({
-    key: 'notebook',
-    id: 'notebook',
-    box: [104, 126, 40, 60, 76, 78],
-    color: '#24272b',
-    draw: (L) => (
-      <g transform={topM(104, 40, 78)}>
-        <line x1={17} y1={0} x2={17} y2={20} stroke={L === 'line' ? INK : OXIDE} strokeWidth={1.6} {...ns} />
-      </g>
-    ),
-  });
-  add({
-    key: 'folio',
-    id: 'folio',
-    box: [98, 126, 63, 77, 76, 77.4],
-    color: '#24473a',
-    draw: (L) => (
-      <g transform={topM(98, 63, 77.4)}>
-        <rect x={3} y={2} width={22} height={10} fill="none" stroke={L === 'render' ? 'rgba(255,228,205,0.5)' : INK} strokeWidth={0.8} {...ns} />
-      </g>
-    ),
-  });
-  add({
-    key: 'mug',
-    box: [136, 144, 52, 60, 76, 86],
-    color: '#f1ede5',
-    draw: (L) => {
-      const a = P(144, 54, 84), b = P(148, 56, 81), c = P(144, 58, 78);
-      return <path d={`M${a[0]},${a[1]} Q${b[0]},${b[1]} ${c[0]},${c[1]}`} fill="none" stroke={inkFor(L)} strokeWidth={1.4} />;
-    },
-  });
-
   // Pipeline papers under the lamp: two printed sheets, slightly offset.
   add({ key: 'paper-1', id: 'papers', box: [127, 149, 27, 45, 76, 76.6], color: '#efeae1' });
   add({
@@ -552,8 +502,8 @@ function LayerArt({ prims, L, hatch, intro, lift }: { prims: Prim[]; L: Layer; h
 const CALLOUTS: { id: string; letter: string; text: string; at: [number, number, number]; dx: number; dy: number; side: 'l' | 'r' }[] = [
   { id: 'monitor', letter: 'A', text: 'Monitor · open the computer', at: [52, 20, 116], dx: -150, dy: -70, side: 'l' },
   { id: 'lamp', letter: 'B', text: 'Lamp · switch on', at: [150, 24, 105], dx: 90, dy: -80, side: 'r' },
-  { id: 'calendar', letter: 'C', text: 'Calendar · the report', at: [18, 54, 82], dx: -120, dy: -20, side: 'l' },
-  { id: 'drawer-top', letter: 'D', text: 'Drawers · CV and case files', at: [8, 78, 66], dx: -90, dy: 90, side: 'l' },
+  { id: 'calendar', letter: 'C', text: 'Calendar · the report', at: [12, 27, 82], dx: -110, dy: -60, side: 'l' },
+  { id: 'drawer-top', letter: 'D', text: 'Drawers · bids, clients, notes', at: [8, 78, 66], dx: -90, dy: 90, side: 'l' },
 ];
 
 export type IsoDeskProps = {
@@ -650,7 +600,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
   }, []);
   // Part of an object under the pointer (a key, a book, a date, a pipeline stage), and hover-only decor.
   const [pick, setPick] = useState<{ id: string; part?: string } | null>(null);
-  const decor = pick && (pick.id === 'plant' || pick.id === 'mug') ? pick.id : null;
+  const decor = pick?.id === 'plant' ? pick.id : null;
   const onPick = (e: PointerEvent<HTMLDivElement>) => {
     if (!gl || e.pointerType === 'touch') return;
     const p = gl.pick(e.clientX, e.clientY);
@@ -945,7 +895,13 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
   const lineO = phi >= 2 ? 0.3 : phi >= 1 ? 0.25 * (2 - phi) : 1 - 0.75 * phi;
 
   const area = (h: Pt[]) => Math.abs(h.reduce((a, q, i) => { const n = h[(i + 1) % h.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
-  const objs = DESK_OBJECTS.filter((o) => hulls.has(o.id)).sort((a, b) => area(hulls.get(b.id)!) - area(hulls.get(a.id)!));
+  // Large areas first, so small things stay on top. Drawers come last, from the bottom one up, each after its own
+  // contents: an open drawer's front really does cover what is behind it.
+  const drawerRank = (o: DeskObject) => {
+    const i = ['drawer-low', 'drawer-bottom', 'drawer-top'].indexOf(o.inside ?? o.id);
+    return i < 0 ? 0 : i * 2 + (o.inside ? 1 : 2);
+  };
+  const objs = DESK_OBJECTS.filter((o) => hulls.has(o.id)).sort((a, b) => drawerRank(a) - drawerRank(b) || area(hulls.get(b.id)!) - area(hulls.get(a.id)!));
 
   /** Pointer position on the desk top, in desk units (screen → drawing → the plane z = 76). */
   const deskXY = (e: PointerEvent<SVGPathElement>) => {
@@ -1061,7 +1017,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
           const w = c.text.length * 6.9 + 34;
           const lx = Math.min(vx + vw - 6 - (c.side === 'r' ? w : 0), Math.max(vx + 6 + (c.side === 'l' ? w : 0), ax + c.dx));
           const ly = Math.min(vy + vh - 14, Math.max(vy + 14, ay + c.dy));
-          const on = active === c.id || (c.id === 'drawer-top' && (active === 'drawer-bottom' || active === 'cv' || active === 'casefiles'));
+          const on = active === c.id || (c.id === 'drawer-top' && (active?.startsWith('drawer') || !!deskObject(active ?? '')?.inside));
           const bx = c.side === 'l' ? lx - w : lx;
           return (
             <g key={c.id} opacity={on ? 1 : 0.85}>
