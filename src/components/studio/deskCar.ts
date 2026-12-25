@@ -9,26 +9,27 @@
  * This is a demonstration on a miniature desk object, not a vehicle simulation: no engine, no sound, no forces.
  */
 
-/** "Low Poly Small car" (public/models/desk-car.glb) at 1.4× its own units. Measured on the model: wheel centres
- *  3.104 ahead of and 3.186 behind its origin, body −4.72 … 4.66 long, mirrors ±2.57 wide, 5.12 tall. */
+/** "2018 Bmw M5 F90" (public/models/desk-car.glb), already in desk units and facing +X. Measured on the model:
+ *  wheel centres at x −3.85 (rear) and +4.46 (front), body x −6.96 … 6.89, mirrors ±2.95 wide, about 4 tall. */
 export const CAR = {
-  /** Model units → desk units. */
-  SCALE: 1.4,
+  /** Model units → desk units, and its turn about the upright to face +X. */
+  SCALE: 1,
+  YAW: 0,
   /** Rear axle behind the model's origin (model units). */
-  AXLE: 3.186,
+  AXLE: 3.85,
   /** Wheelbase. */
-  L: 8.806,
+  L: 8.31,
   /** Body ends from the rear axle (rounded up). */
-  BACK: 2.2,
-  FRONT: 11.0,
+  BACK: 3.15,
+  FRONT: 10.85,
   /** Half the width, mirrors included. */
-  HW: 3.6,
-  /** Half the width with the doors open (rounded up from the open doors' reach). */
-  HW_DOORS: 5.9,
+  HW: 3.0,
+  /** Half the width with the doors open (this model has no separate doors). */
+  HW_DOORS: 3.0,
   /** Middle of the body ahead of the rear axle. */
-  MID: 4.42,
-  /** Largest front-wheel angle (rad), about 46°. */
-  SMAX: 0.8,
+  MID: 3.85,
+  /** Largest front-wheel angle (rad), about 43°. */
+  SMAX: 0.75,
 } as const;
 
 export type Pose = { x: number; y: number; h: number };
@@ -37,8 +38,8 @@ type Rect = { name: string; x0: number; x1: number; y0: number; y1: number };
 
 /** The desk top (0–160 × 0–80) less a margin; the car's outline must stay inside it. */
 const DESK = { x0: 1.5, x1: 158.5, y0: 1.5, y1: 78.5 };
-/** What stands on the desk top (desk units, from the models' bounds, with ~1 unit of room). The car is 7 tall,
- *  so the monitor's screen (its lower edge 7.3 above the desk) counts as well as its foot. */
+/** What stands on the desk top (desk units, from the models' bounds, with ~1 unit of room). The car is about 4 tall,
+ *  low enough to pass under the monitor's screen, but its outline is kept clear of the screen anyway. */
 const OBSTACLES: Rect[] = [
   { name: 'keyboard', x0: 48.8, x1: 97.1, y0: 38.5, y1: 57.5 },
   { name: 'calendar', x0: 14.1, x1: 39.9, y0: 44.7, y1: 57.3 },
@@ -96,10 +97,10 @@ export function blockedBy(p: Pose, hw: number = CAR.HW): string | null {
 const S = CAR.SMAX;
 const ARC = (CAR.L / Math.tan(S)) * Math.PI;
 const TURN: Seg[] = [
-  { dir: 1, s: -S, d: 3.189 },
-  { dir: -1, s: S, d: 10.341 },
-  { dir: 1, s: -S, d: 9.583 },
-  { dir: -1, s: S, d: ARC - 3.189 - 10.341 - 9.583 },
+  { dir: 1, s: -S, d: 5.18 },
+  { dir: -1, s: S, d: 8.864 },
+  { dir: 1, s: -S, d: 10.142 },
+  { dir: -1, s: S, d: ARC - 5.18 - 8.864 - 10.142 },
 ];
 const turnEnd = TURN.reduce((p, g) => travel(p, g.dir * g.d, g.s), { x: 0, y: 0, h: 0 } as Pose);
 /** How far the turn reaches ahead of where it starts (its outline, sampled). */
@@ -113,7 +114,7 @@ const turnReach = (() => {
   return reach;
 })();
 /** Lane across the desk front (rear-axle line), between the keyboard and the front edge. */
-const LANE_Y = 69.2;
+const LANE_Y = 68;
 /** The two endpoints: parked with the tail 3 units from each end of the desk, facing the other way along the lane. */
 export const START: Pose = { x: 3 + CAR.BACK, y: LANE_Y, h: 0 };
 export const END: Pose = { x: 157 - CAR.BACK, y: LANE_Y + turnEnd.y, h: Math.PI };

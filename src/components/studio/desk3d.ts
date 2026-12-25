@@ -1182,8 +1182,8 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   }
   {
     // Stand-in: a block the size of the car, its middle ahead of the rear axle.
-    const ph = box([-6.6, 6.6, -3, 3, 0, 7], '#3a4262');
-    ph.position.set(CAR.MID, 3.5, 0);
+    const ph = box([-7, 7, -3, 3, 0, 4], '#b4462b');
+    ph.position.set(CAR.MID, 2, 0);
     carBody.add(ph);
     new GLTFLoader().load(
       '/models/desk-car.glb',
@@ -1191,44 +1191,62 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
         if (disposed) return;
         carBody.remove(ph);
         ph.geometry.dispose();
-        // Collected first: registering adds ink lines and outlines under each mesh, which a live traverse would visit.
-        const meshes: THREE.Mesh[] = [];
-        gltf.scene.traverse((n) => (n as THREE.Mesh).isMesh && meshes.push(n as THREE.Mesh));
-        meshes.forEach((m) => {
+        const colours = new Map<string, THREE.Color>();
+        gltf.scene.traverse((n) => {
+          const m = n as THREE.Mesh;
+          if (!m.isMesh) return;
           const src = m.material as THREE.MeshStandardMaterial;
-          const name = src.name;
-          const glass = name === 'Windows';
-          const light = name === 'Front_lights' || name === 'Brake_lights' || name === 'Turn_lights';
-          // Each mesh gets its own material, so every lamp can switch on its own.
-          const mat = new THREE.MeshStandardMaterial({
-            color: src.color.clone(),
-            roughness: glass ? 0.1 : name === 'Chassis' ? 0.42 : name === 'Mirror' || name === 'material' ? 0.3 : 0.75,
-            metalness: name === 'Mirror' || name === 'material' ? 0.6 : name === 'Chassis' ? 0.12 : 0,
-            transparent: glass,
-            opacity: glass ? 0.38 : 1,
-            depthWrite: !glass,
-            side: glass ? THREE.DoubleSide : THREE.FrontSide,
-            emissive: name === 'Front_lights' ? '#fff1d6' : name === 'Brake_lights' ? '#ff2a1a' : name === 'Turn_lights' ? '#ffa31a' : '#000000',
-            emissiveIntensity: 0,
+          colours.set(src.name, src.color.clone());
+          m.geometry.computeVertexNormals();
+          disposables.push(src, m.geometry);
+        });
+        const look = (name: string) => {
+          const base = name.split(':')[0];
+          const glass = base === 'glass', rim = base === 'rim';
+          const r = new THREE.MeshStandardMaterial({
+            color: colours.get(base) ?? new THREE.Color('#888888'),
+            roughness: glass ? 0.15 : base === 'body' ? 0.35 : rim ? 0.3 : 0.7,
+            metalness: rim ? 0.6 : base === 'body' ? 0.15 : 0,
+            // The lights glow only when switched on (see the frame loop); the rest of the lamp mesh keeps its soft sheen.
+            emissive: name === 'lamp' ? '#ffe9c8' : name === 'lamp:head' ? '#fff1d6' : name === 'tail:brake' ? '#ff3b2a' : name === 'lamp:dash' ? '#7fe0b0' : '#000000',
+            emissiveIntensity: name === 'lamp' ? 0.4 : 0,
             flatShading: true,
             polygonOffset: true,
             polygonOffsetFactor: 1,
             polygonOffsetUnits: 1,
           });
-          mat.name = name;
-          src.dispose();
-          m.geometry.computeVertexNormals();
+          r.name = name;
+          return r;
+        };
+        const make = (name: string, geo: THREE.BufferGeometry) => {
+          const mat = look(name);
+          const m = new THREE.Mesh(geo, mat);
+          register(m, { line: paperBasic(), render: mat }, { edges: 50, outline: true });
+          return m;
+        };
+        // Split the merged model into wheels and lights first, then dress whatever is left as it is.
+        try {
+          rig = rigCar(gltf.scene, make);
+        } catch {
+          rig = null;
+        }
+        // Collected first: registering adds ink lines and outlines under each mesh, which a live traverse would visit.
+        const rest: THREE.Mesh[] = [];
+        gltf.scene.traverse((n) => {
+          const m = n as THREE.Mesh;
+          if (m.isMesh && !m.userData.mats && !m.userData.outline && !m.userData.edge) rest.push(m);
+        });
+        rest.forEach((m) => {
+          const mat = look((m.material as THREE.Material).name);
           m.material = mat;
-          register(m, { line: paperBasic(), render: mat }, { edges: light ? false : 30, outline: !glass && !light, shadow: !glass });
+          register(m, { line: paperBasic(), render: mat }, { edges: 50, outline: true });
           disposables.push(m.geometry);
         });
-        rig = rigCar(gltf.scene);
-        // The model faces +Z with its left at +X; turned a quarter so it faces +X (the desk heading 0), scaled to the
-        // desk and set back so its rear axle sits on the group's origin, its tyres on the desk.
+        // Turned to face +X if it needs it, scaled to the desk and set forward so its rear axle sits on the group's origin.
         const model = new THREE.Group();
-        model.rotation.y = Math.PI / 2;
+        model.rotation.y = CAR.YAW;
         model.scale.setScalar(CAR.SCALE);
-        model.position.set(CAR.AXLE * CAR.SCALE, 0.03 * CAR.SCALE, 0);
+        model.position.set(CAR.AXLE * CAR.SCALE, 0, 0);
         model.add(gltf.scene);
         carBody.add(model);
         carModel = 'model';
@@ -1238,7 +1256,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       },
       undefined,
       (err) => {
-        // No model: the block stays and still drives (no wheels, doors or lights to work).
+        // No model: the block stays and still drives (no wheels or lights to work).
         console.warn('Desk car: the model did not load; a plain block stands in.', err);
         carModel = 'block';
         moved = true;
@@ -1713,20 +1731,14 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       if (rig) {
         const roll = sim.rolled / CAR.SCALE;
         for (const w of rig.wheels) {
-          w.node.rotation.y = w.front ? sim.steer : 0;
-          w.node.rotation.x = roll / w.r;
+          w.steer.rotation.y = w.front ? sim.steer : 0;
+          w.spin.rotation.z = -roll / w.r;
         }
-        // The steering wheel turns about its column, about two and a half times the road wheels.
-        rig.steering?.node.quaternion.setFromAxisAngle(rig.steering.axis, -sim.steer * 2.4);
-        const e = doorOpen.v * doorOpen.v * (3 - 2 * doorOpen.v);
-        for (const d of rig.doors) d.node.rotation.y = d.sign * d.max * e;
         const glow = mode === 'render';
-        const on = (now - blinkFrom) % 800 < 420 || instant;
-        const ind = sim.indicator;
-        rig.head.forEach((m) => (m.emissiveIntensity = glow && sim.lights ? 2.2 : 0));
-        rig.brake.forEach((m) => (m.emissiveIntensity = !glow ? 0 : sim.ignition && sim.braking ? 2.6 : sim.lights ? 0.8 : 0));
-        rig.left.forEach((m) => (m.emissiveIntensity = glow && on && (ind === 'left' || ind === 'hazard') ? 2.4 : 0));
-        rig.right.forEach((m) => (m.emissiveIntensity = glow && on && (ind === 'right' || ind === 'hazard') ? 2.4 : 0));
+        rig.head.forEach((m) => (m.emissiveIntensity = glow && sim.lights ? 2.4 : 0));
+        rig.brake.forEach((m) => (m.emissiveIntensity = !glow ? 0 : sim.ignition && sim.braking ? 2.4 : sim.lights ? 1.1 : 0));
+        // Ignition: the dashboard glows (a visual state only).
+        rig.dash.forEach((m) => (m.emissiveIntensity = glow && sim.ignition ? 1.6 : 0));
       }
       syncBlink();
       const beamOn = mode === 'render' && sim.lights && !!rig?.parts.headlights;

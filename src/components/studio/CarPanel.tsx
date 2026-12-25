@@ -91,12 +91,11 @@ function missing(p: CarStatus['parts']) {
   return m.length > 1 ? `${m.slice(0, -1).join(', ')} or ${m[m.length - 1]}` : m[0] ?? '';
 }
 
-type Props = { api: CarApi; className?: string; style?: React.CSSProperties };
+type Props = { api: CarApi; onClose: () => void; className?: string; style?: React.CSSProperties };
 
-export const CarPanel = forwardRef<HTMLDivElement, Props>(function CarPanel({ api, className = '', style }, ref) {
+export const CarPanel = forwardRef<HTMLDivElement, Props>(function CarPanel({ api, onClose, className = '', style }, ref) {
   const [s, setS] = useState<CarStatus>(() => api.status());
   const [say, setSay] = useState('');
-  const [open, setOpen] = useState(true);
   const [pressed, setPressed] = useState<Held>({ up: false, down: false, left: false, right: false });
   useEffect(() => api.subscribe(setS), [api]);
   // Let go of everything when the window loses focus or is hidden, and when the panel goes away.
@@ -157,7 +156,12 @@ export const CarPanel = forwardRef<HTMLDivElement, Props>(function CarPanel({ ap
     'aria-pressed': pressed[k],
   });
   const onKeys = (down: boolean) => (e: KeyboardEvent<HTMLDivElement>) => {
-    // Space and Enter on a hold button are handled by the button itself.
+    // Space and Enter on a hold button are handled by the button itself; Esc closes the controls.
+    if (down && e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+      return;
+    }
     const r = carKey(api, e, down);
     if (r.say) setSay(r.say);
     if (ARROWS[e.key]) setPressed({ ...holdOf(api) });
@@ -201,16 +205,15 @@ export const CarPanel = forwardRef<HTMLDivElement, Props>(function CarPanel({ ap
         </span>
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-controls="car-panel-body"
+          onClick={onClose}
+          aria-label="Close the car controls"
           className="-my-1 ml-auto min-h-8 px-1.5 uppercase tracking-[0.14em] text-st-mute hover:text-st-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-st-oxide"
         >
-          {open ? 'Hide' : 'Show controls'}
+          Close
         </button>
       </div>
 
-      <div id="car-panel-body" hidden={!open} className="px-3 py-2">
+      <div id="car-panel-body" className="px-3 py-2">
         <div className="flex flex-wrap items-center gap-1.5 lg:gap-1">
           <button type="button" aria-pressed={s.ignition} className={btn} onClick={() => setSay(ignitionSay(api.ignition()))}>
             <span aria-hidden>⏻</span> Ignition {kbd('G')}

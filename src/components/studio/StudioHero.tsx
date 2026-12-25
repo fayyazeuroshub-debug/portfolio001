@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { careerLabel, profile } from '@/data/profile';
 import { REPORT_PERIOD } from '@/data/report';
 import { CAR_DRIVE_END, CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, type DeskObject, type DeskPanelId } from '@/data/studioDesk';
-import { CAR_3D_CREDIT, CAR_CREDIT } from '@/data/carModel';
+import { CAR_CREDIT } from '@/data/carModel';
 import { DeskPanel } from './DeskPanel';
 import { CarPanel, type CarApi } from './CarPanel';
 import { IsoDesk } from './IsoDesk';
@@ -82,11 +82,16 @@ export function StudioHero() {
   // The 3D car's controls (null without WebGL, where the drawn car keeps its lane and keys).
   const [carApi, setCarApi] = useState<CarApi | null>(null);
   const carPanelRef = useRef<HTMLDivElement>(null);
+  // The car's controls stay out of sight (so the desk looks as it always did) until the car is selected.
+  const [carOpen, setCarOpen] = useState(false);
   const focusCarPanel = () => {
-    const el = carPanelRef.current;
-    const btn = el?.querySelector<HTMLButtonElement>('#car-panel-body:not([hidden]) button') ?? el?.querySelector<HTMLButtonElement>('button');
-    btn?.focus({ preventScroll: true });
+    setCarOpen(true);
+    setTimeout(() => carPanelRef.current?.querySelector<HTMLButtonElement>('#car-panel-body button')?.focus({ preventScroll: true }), 0);
   };
+  const closeCarPanel = useCallback(() => {
+    setCarOpen(false);
+    setTimeout(() => document.querySelector<SVGElement>('[data-desk="car"]')?.focus({ preventScroll: true }), 0);
+  }, []);
   const intro = useOnce(seen, 1500);
   const opener = useRef<Element | null>(null);
   const panelOpener = useRef<Element | null>(null);
@@ -439,28 +444,21 @@ export function StudioHero() {
                 <p className="absolute left-4 top-4 z-10 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute md:left-6 md:top-5">
                   Fig. 01 · Desk, isometric · {STAGES[stage].label}
                 </p>
-                {/* Attribution for the toy car (CC BY 4.0): the 3D model when the scene runs, else the drawing's source. */}
+                {/* Attribution for the toy car's 3D model (CC BY 4.0). */}
                 <p className="absolute bottom-3 right-4 z-10 max-w-[80%] text-right font-mono text-[9px] leading-snug tracking-[0.04em] text-st-mute md:bottom-auto md:right-6 md:top-5 md:max-w-[44%] bg-st-bg px-1 md:bg-transparent md:px-0">
-                  {(() => {
-                    const c = carApi ? CAR_3D_CREDIT : CAR_CREDIT;
-                    return (
-                      <>
-                        Toy car{carApi ? ':' : ' after'}{' '}
-                        <a href={c.source} target="_blank" rel="noopener noreferrer" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
-                          “{c.title}”
-                        </a>{' '}
-                        by{' '}
-                        <a href={c.authorUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
-                          {c.author}
-                        </a>
-                        ,{' '}
-                        <a href={c.licenseUrl} target="_blank" rel="noopener noreferrer license" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
-                          {c.license}
-                        </a>
-                        {carApi ? '' : ', simplified and recoloured'}
-                      </>
-                    );
-                  })()}
+                  Toy car after{' '}
+                  <a href={CAR_CREDIT.source} target="_blank" rel="noopener noreferrer" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
+                    “{CAR_CREDIT.title}”
+                  </a>{' '}
+                  by{' '}
+                  <a href={CAR_CREDIT.authorUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
+                    {CAR_CREDIT.author}
+                  </a>
+                  ,{' '}
+                  <a href={CAR_CREDIT.licenseUrl} target="_blank" rel="noopener noreferrer license" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
+                    {CAR_CREDIT.license}
+                  </a>
+                  , simplified and recoloured
                 </p>
                 <div className="absolute inset-0 px-2 pb-2 pt-10 md:px-6">
                   <IsoDesk
@@ -490,12 +488,13 @@ export function StudioHero() {
                 {panel && <DeskPanel id={panel} onClose={closePanel} onRun={(id) => { setKeyPulse((n) => n + 1); runObject(id); }} onOpenReport={() => { panelOpener.current = null; setPanel(null); opener.current = document.querySelector('[data-desk="papers"]'); setOs('overview'); }} />}
               </div>
 
-              {/* The toy car's controls: below the drawing on small screens, in the drawing's lower left on large ones.
+              {/* The toy car's controls, once the car is selected: below the drawing on small screens, along the drawing's foot on large ones.
                   They step aside with the text as the view dives into the monitor. */}
-              {carApi && (
+              {carApi && carOpen && (
                 <CarPanel
                   ref={carPanelRef}
                   api={carApi}
+                  onClose={closeCarPanel}
                   className="mx-4 mt-3 sm:mx-6 lg:absolute lg:bottom-3 lg:left-[calc(41.6667%+1.5rem)] lg:max-w-[calc(58.3333%-3rem)] lg:z-10 lg:m-0"
                   style={leftK > 0 ? { opacity: 1 - leftK, visibility: leftK >= 1 ? 'hidden' : undefined, pointerEvents: 'none' } : undefined}
                 />
