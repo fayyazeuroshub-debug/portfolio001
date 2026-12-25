@@ -69,7 +69,7 @@ export function Services() {
 
   const leave = ramp(p, 0.09, 0.33);
   const rise = smooth(p, 0.1, 0.32);
-  const open = smooth(p, 0.34, 0.5);
+  const open = smooth(p, 0.33, 0.48);
   const away = smooth(p, 0.7, 0.84);
   const cardsK = (i: number) => smooth(p, 0.51 + i * 0.05, 0.68 + i * 0.05);
 
@@ -102,16 +102,41 @@ export function Services() {
   );
 }
 
-/** The folder: a back with a tab, an index sheet on the left, a scope sheet on the right, and a cover hinged on the left. */
+/**
+ * The folder, bound like a book. Closed it is one half: the cover lies over the scope side, centred in the frame.
+ * The cover swings over the spine with the index on its inside, so open it is twice as wide, still centred.
+ */
 function Folder({ open, p }: { open: number; p: number }) {
-  const lit = Math.floor(ramp(p, 0.38, 0.5) * services.length + 0.0001);
+  const lit = Math.floor(ramp(p, 0.42, 0.51) * services.length + 0.0001);
   return (
-    <div className="relative h-[min(46vh,380px)] w-[min(78vw,720px)] [transform-style:preserve-3d]">
+    <div className="relative h-[min(46vh,380px)] w-[min(78vw,720px)] [transform-style:preserve-3d]" style={{ transform: `translateX(${(-25 * (1 - open)).toFixed(2)}%)` }}>
       {/* tab */}
-      <div className="absolute -top-6 left-[52%] h-6 w-36 border border-b-0 border-st-line bg-st-stone px-3 pt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">File 03</div>
-      {/* back */}
-      <div className="absolute inset-0 grid grid-cols-2 border border-st-line bg-st-stone p-4 shadow-[0_30px_60px_-30px_rgba(27,29,26,0.35)]">
-        <div className="border-r border-dashed border-st-ink/15 pr-4">
+      <div className="absolute -top-6 left-[72%] h-6 w-36 border border-b-0 border-st-line bg-st-stone px-3 pt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">File 03</div>
+      {/* back, with the scope sheet */}
+      <div className="absolute inset-y-0 left-1/2 right-0 border border-st-line bg-st-stone p-4 shadow-[0_30px_60px_-30px_rgba(27,29,26,0.35)]">
+        <div className="h-full rotate-[1.2deg] border border-st-line bg-st-paper p-4 shadow-sm">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Scope</p>
+          <p className="mt-3 font-name text-lg font-extrabold leading-tight tracking-tight">One card for each part of the work</p>
+          <div className="mt-4 space-y-2">
+            {[92, 70, 84, 58, 76].map((w, i) => (
+              <div key={i} className="h-[3px] bg-st-ink/10" style={{ width: `${w}%` }} />
+            ))}
+          </div>
+        </div>
+      </div>
+      {/* cover, hinged on the spine */}
+      <div className="absolute inset-y-0 left-1/2 right-0 origin-left [transform-style:preserve-3d]" style={{ transform: `translateZ(1px) rotateY(${(-180 * open).toFixed(2)}deg)` }}>
+        {/* outside */}
+        <div className="absolute inset-0 border border-st-line bg-st-sand [backface-visibility:hidden]">
+          <span className="absolute inset-y-0 left-3 border-l border-st-ink/10" />
+          <div className="absolute left-8 right-6 top-10 border border-st-line bg-st-paper px-5 py-4">
+            <p className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.12em] text-st-mute">File 03 · Business development</p>
+            <p className="mt-2 font-name text-3xl font-extrabold tracking-tight">Services</p>
+          </div>
+          <p className="absolute bottom-8 right-6 -rotate-6 border-2 border-st-oxide px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-st-oxide">Six disciplines</p>
+        </div>
+        {/* inside */}
+        <div className="absolute inset-0 border border-st-line bg-st-stone p-4 shadow-[0_30px_60px_-30px_rgba(27,29,26,0.35)] [backface-visibility:hidden] [transform:rotateY(180deg)]">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Index</p>
           <ol className="mt-3 space-y-2">
             {services.map((s, i) => (
@@ -122,28 +147,6 @@ function Folder({ open, p }: { open: number; p: number }) {
             ))}
           </ol>
         </div>
-        <div className="pl-4">
-          <div className="h-full rotate-[1.2deg] border border-st-line bg-st-paper p-4 shadow-sm">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">Scope</p>
-            <p className="mt-3 font-name text-lg font-extrabold leading-tight tracking-tight">One card for each part of the work</p>
-            <div className="mt-4 space-y-2">
-              {[92, 70, 84, 58, 76].map((w, i) => (
-                <div key={i} className="h-[3px] bg-st-ink/10" style={{ width: `${w}%` }} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-      {/* cover */}
-      <div
-        className="absolute inset-0 origin-left border border-st-line bg-st-sand [backface-visibility:hidden] [transform-style:preserve-3d]"
-        style={{ transform: `rotateY(${(-170 * open).toFixed(2)}deg)`, boxShadow: `${(-30 * open).toFixed(0)}px 20px 40px -20px rgba(27,29,26,${(0.25 * open).toFixed(2)})` }}
-      >
-        <div className="absolute left-8 top-10 w-[58%] border border-st-line bg-st-paper px-5 py-4">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-st-mute">File 03 · Business development</p>
-          <p className="mt-2 font-name text-3xl font-extrabold tracking-tight">Services</p>
-        </div>
-        <p className="absolute bottom-8 right-8 -rotate-6 border-2 border-st-oxide px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-st-oxide">Six disciplines</p>
       </div>
     </div>
   );
