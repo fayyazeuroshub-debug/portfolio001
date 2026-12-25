@@ -6,12 +6,10 @@ import { easeOut, prefersReduced, useTween } from './motion';
 import { CAR_FILLS, CAR_LINES, CAR_SILHOUETTE } from '@/data/carModel';
 import { drawPixelated, drawTiles, makeGrid, snapshotRender, type MosaicGrid } from './mosaic';
 import type { Desk3D } from './desk3d';
-import { CAL_START, dateText, partText, SCREEN_TABS, stepDate, webglOk, type CalDate } from './deskParts';
+import { carKey, type CarApi } from './CarPanel';
+import { LANE, type CarStatus } from './deskCar';
+import { CAL_START, dateText, liveDate, monthShort, msToNextMinute, partText, SCREEN_TABS, stepDate, visitorZone, webglOk, type CalDate, type LiveDate } from './deskParts';
 
-/** The car's free area across the desk (its centre line, desk y). */
-const CAR_Y_MIN = 63;
-const CAR_Y_MAX = 73;
-const CAR_Y_REST = 68;
 /** Desk keyboard letters that run a desk object (same as the desk keys). */
 /** Bottom edge of the monitor's picture (desk z), as in the 3D scene. */
 const SCREEN_Z0 = 83.76;
@@ -96,7 +94,7 @@ const ns = { vectorEffect: 'non-scaling-stroke' } as const;
 const inkFor = (L: Layer) => (L === 'render' ? 'rgba(22,24,27,0.8)' : INK);
 
 /** Per-object motion values (0–1) that the drawing reads. */
-type Fx = { screen: number; map: number; keys: number; carTilt: number; power?: number };
+type Fx = { screen: number; map: number; keys: number; carTilt: number; power?: number; cal?: string; time?: string };
 const FX_REST: Fx = { screen: 1, map: 0, keys: 0, carTilt: 0 };
 const k01 = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -119,48 +117,6 @@ function buildScene(open: { top: number; bottom: number; low: number }, lamp: nu
         {L !== 'line' && <polygon points={pts([P(2, 4, 0), P(162, 4, 0), P(166, 86, 0), P(4, 86, 0)])} fill="rgba(22,24,27,0.07)" />}
       </g>
     ),
-  });
-
-  // Olive plant in a stone pot, left of the desk.
-  add({ key: 'pot', box: [-44, -24, 14, 34, 0, 24], color: '#d8cfbf' });
-  add({
-    key: 'leaves',
-    draw: (L) => {
-      const base = P(-34, 24, 24);
-      const tips: [number, number, number][] = [
-        [-40, 22, 66],
-        [-30, 26, 78],
-        [-24, 18, 60],
-        [-38, 30, 52],
-        [-34, 22, 88],
-      ];
-      return (
-        <g>
-          {tips.map((t, i) => {
-            const tp = P(...t);
-            return <line key={i} x1={base[0]} y1={base[1]} x2={tp[0]} y2={tp[1]} stroke={L === 'render' ? '#6d6252' : INK} strokeWidth={1.2} />;
-          })}
-          {tips.flatMap((t, i) =>
-            [-1, 1].map((s) => {
-              const c = P(t[0] + s * 4, t[1], t[2] - 8);
-              return (
-                <ellipse
-                  key={`${i}${s}`}
-                  cx={c[0]}
-                  cy={c[1]}
-                  rx={4}
-                  ry={13}
-                  transform={`rotate(${s * 32 + i * 6} ${c[0]} ${c[1]})`}
-                  fill={L === 'render' ? (i % 2 ? '#7e8966' : '#6f7a57') : L === 'shade' ? 'rgba(22,24,27,0.12)' : PAPER}
-                  stroke={L === 'line' ? INK : 'none'}
-                  strokeWidth={1}
-                />
-              );
-            }),
-          )}
-        </g>
-      );
-    },
   });
 
   // Lead map: a pinboard on a steel stand behind the desk.
@@ -286,8 +242,13 @@ function buildScene(open: { top: number; bottom: number; low: number }, lamp: nu
     draw: (L) => (
       <g transform={frontM(9, 28, 85)}>
         <text x={2} y={4.4} fontSize={3} fill={inkFor(L)} style={{ fontFamily: 'var(--font-mono)' }}>
-          15 AUG
+          {fx.cal ?? '15 AUG'}
         </text>
+        {fx.time && (
+          <text x={2} y={7.6} fontSize={2.4} fill={inkFor(L)} style={{ fontFamily: 'var(--font-mono)' }}>
+            {fx.time}
+          </text>
+        )}
       </g>
     ),
   });
@@ -549,16 +510,18 @@ export type IsoDeskProps = {
   openView?: string | null;
   /** How much the page is magnifying the drawing (the zoom into the monitor), for a sharper canvas. */
   zoomScale?: number;
+  /** The 3D toy car's controls once the scene is up (null without WebGL: the drawn car keeps its lane). */
+  onCar?: (api: CarApi | null) => void;
 };
 
 /** One-word verb the desk's custom cursor shows over each kind of object. */
 const CURSOR_VERB: Record<string, string> = { car: 'Drag', lamp: 'Switch', keys: 'Press', books: 'Read', papers: 'Read', notes: 'Write' };
 
-export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, lampOn, onAnnounce, drawer, active, onActive, onActivate: onActivateProp, carX, carGoal, onCarMove, intro, keyPulse, keyEvent = null, openView = null, zoomScale = 1 }: IsoDeskProps) {
+export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, lampOn, onAnnounce, drawer, active, onActive, onActivate: onActivateProp, carX, carGoal, onCarMove, intro, keyPulse, keyEvent = null, openView = null, zoomScale = 1, onCar }: IsoDeskProps) {
   const uid = useId().replace(/:/g, '');
   const hatch = `hatch-${uid}`;
   const svgRef = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ x0: number; y0: number; car0: number; carY0: number; moved: boolean; id: number; v: number; t: number; last: number } | null>(null);
+  const drag = useRef<{ x0: number; y0: number; car0: number; moved: boolean; id: number; v: number; t: number; last: number; mid?: { x: number; y: number } } | null>(null);
   const [dragging, setDragging] = useState(false);
   // Read after mount so the server and first client render agree.
   const [rm, setRm] = useState(false);
@@ -614,27 +577,66 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
       glRef.current = null;
     };
   }, []);
-  // Part of an object under the pointer (a key, a book, a date, a pipeline stage), and hover-only decor.
+  // The 3D car: its controls go to the page; its state drives the lane overlay here.
+  const [carS, setCarS] = useState<CarStatus | null>(null);
+  useEffect(() => {
+    onCar?.(gl?.car ?? null);
+    if (!gl) return;
+    return gl.car.subscribe(setCarS);
+  }, [gl]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Part of an object under the pointer (a key, a book, a date, a pipeline stage).
   const [pick, setPick] = useState<{ id: string; part?: string } | null>(null);
-  const decor = pick?.id === 'plant' ? pick.id : null;
   const onPick = (e: PointerEvent<HTMLDivElement>) => {
     if (!gl || e.pointerType === 'touch') return;
     const p = gl.pick(e.clientX, e.clientY);
     setPick((q) => (q?.id === p?.id && q?.part === p?.part ? q : p));
   };
   const heldKey = useRef<string | null>(null);
-  // The car's place across the desk (its position along the desk comes from the page: scroll, drag, keys).
-  const [carY, setCarY] = useState(CAR_Y_REST);
-  const clampY = (v: number) => Math.min(CAR_Y_MAX, Math.max(CAR_Y_MIN, v));
   // Screen power-on when the monitor is selected; the computer opens once the picture is up.
   const [power, setPower] = useState(1);
   const powerRaf = useRef(0);
-  const [cal, setCal] = useState<CalDate>(CAL_START);
+  // The calendar shows today in the visitor's time zone, worked out again at each new minute (and when the tab comes
+  // back into view, as hidden tabs hold their timers back). Read after mount, so the server and client agree.
+  const [live, setLive] = useState<LiveDate | null>(null);
+  useEffect(() => {
+    const zone = visitorZone();
+    let t: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const now = new Date();
+      const next = liveDate(now, zone);
+      setLive((v) => (v && v.label === next.label ? v : next));
+      t = setTimeout(tick, msToNextMinute(now));
+    };
+    tick();
+    const back = () => {
+      if (document.hidden) return;
+      clearTimeout(t);
+      tick();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, []);
+  // Turned by a visitor (to browse the report days), it goes back to today 10 s after the last turn or when it loses focus.
+  const [browse, setBrowse] = useState<CalDate | null>(null);
+  const browseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(browseTimer.current), []);
+  const today: CalDate = live ? { y: live.y, m: live.m, d: live.d } : CAL_START;
+  const cal = browse ?? today;
+  const toToday = () => {
+    clearTimeout(browseTimer.current);
+    setBrowse(null);
+  };
   const turnCal = (by: { d?: number; m?: number }) => {
     const next = stepDate(cal, by);
-    setCal(next);
-    onAnnounce?.(dateText(next));
+    setBrowse(next);
+    clearTimeout(browseTimer.current);
+    browseTimer.current = setTimeout(toToday, 10000);
+    onAnnounce?.(`${dateText(next)} · back to today after 10 seconds`);
   };
+  const calLabel = live && !browse ? live.label : dateText(cal);
   const [tilt, setTilt] = useState(0);
   const lampDrag = useRef<{ y: number; t0: number; moved: boolean } | null>(null);
   /** Fade the picture in or out with the power button. */
@@ -778,8 +780,10 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
     keys: useTween(active === 'keyboard' || flash ? 1 : 0, 140),
     carTilt: 0,
     power,
+    cal: `${cal.d} ${monthShort(cal.m)}`,
+    time: live && !browse ? `${live.time} ${live.abbr}` : undefined,
   };
-  const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom, low: openLow }, lamp, carX, fx), [openTop, openBottom, openLow, lamp, carX, fx.screen, fx.map, fx.keys, fx.carTilt, power]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prims = useMemo(() => buildScene({ top: openTop, bottom: openBottom, low: openLow }, lamp, carX, fx), [openTop, openBottom, openLow, lamp, carX, fx.screen, fx.map, fx.keys, fx.carTilt, power, fx.cal, fx.time]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pointer depth: the drawing leans a few pixels with the pointer (fine pointers only, not with reduced motion).
   const artRef = useRef<SVGGElement>(null);
@@ -840,13 +844,13 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
 
   // Keep the 3D scene in step with the page. Once the colour render is in, scrolling on turns the view into 3D.
   const view3d = phi >= 2 ? smoothstep(0.48, 0.64, progress) : 0;
-  const hoverId = dragging ? 'car' : active ?? decor;
+  const hoverId = dragging ? 'car' : active;
   const partNow = pick && pick.id === hoverId ? pick.part ?? null : null;
   useEffect(() => {
     gl?.setView(viewBox);
   }, [gl, viewBox]);
   useEffect(() => {
-    gl?.set({ openTop, openBottom, openLow, lampTilt: tilt, calM: cal.m, calD: cal.d, lamp, carX, carY, hover: hoverId, part: partNow, open: openView, intro, dragging, view3d });
+    gl?.set({ openTop, openBottom, openLow, lampTilt: tilt, calY: cal.y, calM: cal.m, calD: cal.d, calTime: live && !browse ? live.time : null, calZone: live?.abbr ?? '', lamp, hover: hoverId, part: partNow, open: openView, intro, dragging, view3d });
     gl?.setScreen(fx.screen, power);
     gl?.setBoost(zoomScale);
   });
@@ -936,7 +940,7 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
   const clampCar = (v: number) => Math.min(CAR_MAX, Math.max(CAR_MIN, v));
   const carDown = (e: PointerEvent<SVGPathElement>) => {
     const { x, y } = deskXY(e);
-    drag.current = { x0: x, y0: y, car0: carGoal, carY0: carY, moved: false, id: e.pointerId, v: 0, t: e.timeStamp, last: x };
+    drag.current = { x0: x, y0: y, car0: carGoal, moved: false, id: e.pointerId, v: 0, t: e.timeStamp, last: x, mid: gl?.car.mid() };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
@@ -954,28 +958,34 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
       d.moved = true;
       setDragging(true);
     }
+    if (d.moved && gl && d.mid) {
+      // The 3D car is moved by hand: its middle follows the pointer; it stops at the edge and at objects.
+      gl.car.push({ x: d.mid.x + dx, y: d.mid.y + dy });
+      return;
+    }
     if (d.moved) {
       onCarMove(clampCar(d.car0 + dx));
-      // Across the desk only with the 3D car (it turns to face where it goes).
-      if (gl) setCarY(clampY(d.carY0 + dy));
     }
   };
   const carUp = (e: PointerEvent<SVGPathElement>) => {
     const d = drag.current;
     drag.current = null;
     setDragging(false);
+    gl?.car.push(null);
     if (!d) return;
     if (!d.moved) onActivate(deskObject('car')!, e.currentTarget);
   };
   const carCancel = () => {
     drag.current = null;
     setDragging(false);
+    gl?.car.push(null);
   };
   const label = (o: DeskObject) => {
     const st = o.target === 'lamp' ? (lampOn ? ', currently on' : ', currently off') : o.target === drawer ? ', currently open' : o.target.startsWith('drawer') ? ', currently closed' : '';
-    if (o.id === 'calendar' && gl) return `${o.name}, showing ${dateText(cal)}: ${o.action}. Left and right arrows change the day, up and down the month`;
+    if (o.id === 'calendar') return `${o.name}, showing ${calLabel}: ${o.action}.${gl ? ' Left and right arrows change the day, up and down the month; it goes back to today after 10 seconds' : ''}`;
     if (o.id === 'lamp' && gl) return `${o.name}: ${o.action}${st}. Up and down arrows tilt the shade`;
     if (o.id === 'monitor' && gl) return `${o.name}: ${o.action}. O switches the screen on or off`;
+    if (o.id === 'car' && gl) return `${o.name}: open its controls. Hold the arrow keys to drive and steer, G ignition, H headlights, E drive the lane from A to B, R reset`;
     return `${o.name}: ${o.action}${st}`;
   };
   const onKey = (o: DeskObject) => (e: KeyboardEvent<SVGPathElement>) => {
@@ -998,14 +1008,14 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
       onAnnounce?.(`Monitor ${power < 0.5 ? 'on' : 'off'}.`);
       return;
     }
-    if (o.target === 'car') {
+    if (o.target === 'car' && gl) {
+      // The 3D car: the same keys as its controls (arrows held, G H E R).
+      const r = carKey(gl.car, e, true);
+      if (r.say) onAnnounce?.(r.say);
+      if (r.handled) return;
+    }
+    if (o.target === 'car' && !gl) {
       const step = e.shiftKey ? 18 : 4;
-      if (gl && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-        // Up drives away from the viewer (to the back of the desk), down towards the front edge.
-        e.preventDefault();
-        setCarY((v) => clampY(v + (e.key === 'ArrowUp' ? -1 : 1) * (e.shiftKey ? 5 : 2)));
-        return;
-      }
       const to: Record<string, number> = {
         ArrowRight: carGoal + step,
         ArrowUp: carGoal + step,
@@ -1071,15 +1081,24 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
           pointerEvents="none"
         />
       )}
-      {/* The car's lane: a bounded track with end stops, shown while the car is hovered, focused or dragged. */}
-      {(active === 'car' || dragging) && gl && (() => {
-        // The 3D car's free area on the desk top, with its current spot.
-        const ring = [gl.toView(CAR_MIN, CAR_Y_MIN - 3, 76.2), gl.toView(CAR_MAX + 14, CAR_Y_MIN - 3, 76.2), gl.toView(CAR_MAX + 14, CAR_Y_MAX + 3, 76.2), gl.toView(CAR_MIN, CAR_Y_MAX + 3, 76.2)];
-        const pos = gl.toView(carX + 7, carY, 76.2);
+      {/* The 3D car's lane run: start A and end B (where it parks, tail to the desk's end), shown while the car is
+          pointed at, focused, moved or driving. */}
+      {gl && (active === 'car' || dragging || carS?.moving || !!carS?.auto) && (() => {
+        const a = gl.toView(LANE.start.x, LANE.start.y, 76.2), b = gl.toView(LANE.end.x, LANE.end.y, 76.2);
+        const tick = (x: number, y: number) => [gl.toView(x, y - 4.5, 76.2), gl.toView(x, y + 4.5, 76.2)];
         return (
-          <g key="car-area" ref={fadeIn} aria-hidden pointerEvents="none">
-            <polygon points={pts(ring)} fill={dragging ? 'rgba(154,58,32,0.06)' : 'none'} stroke={OXIDE} strokeWidth={dragging ? 1.6 : 1.2} strokeDasharray={dragging ? undefined : '5 4'} opacity={0.85} />
-            <circle cx={pos[0]} cy={pos[1]} r={dragging ? 4 : 3} fill={OXIDE} />
+          <g key="car-lane3d" ref={fadeIn} aria-hidden pointerEvents="none" style={{ fontFamily: 'var(--font-mono)' }}>
+            <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={OXIDE} strokeWidth={1.2} strokeDasharray="5 4" opacity={0.8} />
+            {([[LANE.start, 'A', a], [LANE.end, 'B', b]] as const).map(([p, n, at]) => {
+              const [t1, t2] = tick(p.x, p.y);
+              return (
+                <g key={n}>
+                  <line x1={t1[0]} y1={t1[1]} x2={t2[0]} y2={t2[1]} stroke={OXIDE} strokeWidth={2.2} />
+                  <rect x={at[0] - 8} y={t2[1] + 4} width={16} height={15} fill={OXIDE} />
+                  <text x={at[0]} y={t2[1] + 15} fontSize={10} fill="#f9f7f2" textAnchor="middle">{n}</text>
+                </g>
+              );
+            })}
           </g>
         );
       })()}
@@ -1104,10 +1123,12 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
         const text =
           peekId === 'lamp'
             ? lampOn ? 'Lamp · on, select to switch off' : 'Lamp · off, select to switch on'
-            : peekId === 'car' && dragging
+            : peekId === 'car' && gl
+              ? `Toy car · ${carS?.ignition ? 'ignition on' : 'ignition off'} · select for its controls`
+              : peekId === 'car' && dragging
               ? `Toy car · ${Math.round(((carGoal - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk`
               : peekId === 'calendar' && gl
-                ? `${dateText(cal)}${partNow === 'day' ? ' · next day' : partNow === 'month' ? ' · next month' : ''}`
+                ? `${live && !browse ? live.short : dateText(cal)}${partNow === 'day' ? ' · next day' : partNow === 'month' ? ' · next month' : ''}`
                 : (partNow && partText(peekId, partNow)) || DESK_PEEK[peekId];
         const w = text.length * 6.3 + 20;
         const x = Math.min(viewBox[0] + viewBox[2] - w - 6, Math.max(viewBox[0] + 6, cx - w / 2));
@@ -1196,15 +1217,15 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
           <path
             key={o.id}
             d={`M${pts(hulls.get(o.id)!).replace(/ /g, ' L')} Z`}
-            role={o.target === 'car' ? 'slider' : 'button'}
+            role={o.target === 'car' && !gl ? 'slider' : 'button'}
             tabIndex={0}
             data-desk={o.id}
             data-cursor={o.target === 'car' && dragging ? 'Moving' : o.id === 'keyboard' && partNow && active === 'keyboard' ? (partNow === 'Space' ? 'Space' : partNow) : CURSOR_VERB[o.target] ?? 'Open'}
             aria-label={label(o)}
-            aria-valuemin={o.target === 'car' ? CAR_MIN : undefined}
-            aria-valuemax={o.target === 'car' ? CAR_MAX : undefined}
-            aria-valuenow={o.target === 'car' ? Math.round(carGoal) : undefined}
-            aria-valuetext={o.target === 'car' ? `${Math.round(((carGoal - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk${gl ? `, ${Math.round(((carY - CAR_Y_MIN) / (CAR_Y_MAX - CAR_Y_MIN)) * 100)}% towards the front` : ''}` : undefined}
+            aria-valuemin={o.target === 'car' && !gl ? CAR_MIN : undefined}
+            aria-valuemax={o.target === 'car' && !gl ? CAR_MAX : undefined}
+            aria-valuenow={o.target === 'car' && !gl ? Math.round(carGoal) : undefined}
+            aria-valuetext={o.target === 'car' && !gl ? `${Math.round(((carGoal - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk` : undefined}
             aria-pressed={o.target === 'lamp' ? lampOn : o.target.startsWith('drawer') ? drawer === o.target : undefined}
             fill="transparent"
             className={`outline-none ${o.target === 'car' ? 'cursor-grab touch-none active:cursor-grabbing' : 'cursor-pointer'}`}
@@ -1257,10 +1278,14 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
               heldKey.current = null;
             } : undefined}
             onKeyDown={onKey(o)}
+            onKeyUp={o.target === 'car' && gl ? (e) => void carKey(gl.car, e, false) : undefined}
             onMouseEnter={() => onActive(o.id)}
             onMouseLeave={() => onActive(null)}
             onFocus={() => onActive(o.id)}
-            onBlur={() => onActive(null)}
+            onBlur={() => {
+              onActive(null);
+              if (o.id === 'calendar' && browse) toToday();
+            }}
           />
         ))}
       </g>

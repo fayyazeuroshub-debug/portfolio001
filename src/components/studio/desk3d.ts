@@ -5,7 +5,9 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { processSteps } from '@/data/studio';
-import { SCREEN_TABS } from './deskParts';
+import { inReportPeriod, SCREEN_TABS, weekdayOf } from './deskParts';
+import { CAR, CarSim, NO_PARTS, START, type CarParts, type CarStatus } from './deskCar';
+import { rigCar, type CarRig } from './deskCarRig';
 
 /**
  * The desk as a real 3D scene (Three.js), drawn with an orthographic camera that matches the
@@ -29,14 +31,16 @@ export type Desk3DState = {
   openLow: number;
   /** Lamp shade tilt: -1 back to 1 forward. */
   lampTilt: number;
-  /** Date on the calendar (month 0–11, day 1–31, in 2026). */
+  /** Date on the calendar (month 0–11, day 1–31). */
+  calY: number;
   calM: number;
   calD: number;
+  /** Time on the calendar's strip ("HH:MM") and its zone, or null while a visitor browses other days (the strip
+   *  then shows the report period). */
+  calTime: string | null;
+  calZone: string;
   /** Lamp brightness 0–1 (already eased). */
   lamp: number;
-  /** Car position: rear end along the desk (x) and centre line across it (y). */
-  carX: number;
-  carY: number;
   /** Hovered or focused object id. */
   hover: string | null;
   /** Hovered part inside the object (a book, a key, a date, a card). */
@@ -45,7 +49,7 @@ export type Desk3DState = {
   open: string | null;
   /** 0 → 1 staggered entrance. */
   intro: number;
-  /** The car is being dragged. */
+  /** The car is being moved by hand (drag). */
   dragging: boolean;
   /** 0 = the flat isometric drawing view, 1 = the full 3D view (perspective, lower, turned to the front). */
   view3d: number;
@@ -377,7 +381,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   const DISPLAY = () => cssFont('--font-display', 'system-ui, sans-serif');
 
   /* ---------- state ---------- */
-  const st: Desk3DState = { openTop: 0, openBottom: 0, openLow: 0, lamp: 0, lampTilt: 0, calM: 7, calD: 15, carX: 4, carY: 68, hover: null, part: null, open: null, intro: 1, dragging: false, view3d: 0 };
+  const st: Desk3DState = { openTop: 0, openBottom: 0, openLow: 0, lamp: 0, lampTilt: 0, calY: 2026, calM: 7, calD: 15, calTime: null, calZone: '', hover: null, part: null, open: null, intro: 1, dragging: false, view3d: 0 };
 
   /* ======================= the scene ======================= */
 
@@ -402,47 +406,6 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     l.computeLineDistances();
     l.userData.lineOnly = true;
     scene.add(l);
-  }
-
-  // Plant in a stone pot (decor): the leaves sway when the pointer is over it.
-  const plant = object('plant', W(-34, 24, 0));
-  {
-    const o = plant.group.position;
-    plant.group.add(box([-44, -24, 14, 34, 0, 24], '#d8cfbf', { origin: o }));
-    const stems = new THREE.Group();
-    stems.position.copy(W(-34, 24, 24).sub(o));
-    plant.group.add(stems);
-    const tips: [number, number, number][] = [
-      [-40, 22, 66],
-      [-30, 26, 78],
-      [-24, 18, 60],
-      [-38, 30, 52],
-      [-34, 22, 88],
-    ];
-    const leafGeo = new THREE.SphereGeometry(1, 14, 10);
-    disposables.push(leafGeo);
-    tips.forEach((t, i) => {
-      const rel: [number, number, number] = [t[0] + 34, t[1] - 24, t[2] - 24];
-      stems.add(rod([0, 0, 0], rel, 0.45, '#6d6252'));
-      [-1, 1].forEach((s) => {
-        const leaf = new THREE.Mesh(leafGeo, lit(i % 2 ? '#7e8966' : '#6f7a57', { rough: 0.9 }));
-        leaf.scale.set(1.3, 4.4, 0.5);
-        leaf.position.copy(W(rel[0] + s * 4, rel[1], rel[2] - 8));
-        leaf.rotation.set(0.3, s * 0.4, s * (0.55 + i * 0.1));
-        register(leaf, { line: paperBasic(), render: leaf.material as THREE.Material }, { edges: false, outline: true });
-        stems.add(leaf);
-      });
-    });
-    const sway = new Damp(0, 3);
-    let t0 = 0;
-    anims.push(() => {
-      sway.t = st.hover === 'plant' ? 1 : 0;
-      const moving = sway.step(1 / 60, instant);
-      t0 += 1 / 60;
-      stems.rotation.z = sway.v * Math.sin(t0 * 2.4) * 0.05;
-      stems.rotation.x = sway.v * Math.cos(t0 * 1.9) * 0.04;
-      return moving || sway.v > 0.001;
-    });
   }
 
   // Lead map: a pinboard on a steel stand. Its cards sit in the five pipeline stages; each lifts on hover.
@@ -675,6 +638,8 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   const calendar = object('calendar', W(27, 51, 80));
   const BAR_LIFT = 3.2;
   const turning: { mesh: THREE.Mesh; faces: Map<number, THREE.Quaternion>; q: THREE.Quaternion; p: THREE.Vector3 }[] = [];
+  /** The strip's time: what it shows, and the time it is sliding from (t: 0 → 1). */
+  const clock: { shown: string | null; from: string | null; t: number; zone: string } = { shown: null, from: null, t: 1, zone: '' };
   let calKey = '';
   let inReport = false;
   const calStrip = (() => {
@@ -708,12 +673,35 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     // Months are printed in three rows of four (JAN–APR, MAY–AUG, SEP–DEC).
     [0, 1, 2].forEach((b) => add(`calendar-bar${b}`, 'month', (u, v) => Math.round((v - 0.372) / 0.078) * 4 + Math.floor(u * 4)));
     add('calendar-weekday', 'weekday', (u) => Math.floor(u * 7));
-    const d = decal('front', [16.4, 56.34, 78.5], 21.2, 2.1, (g) => {
-      g.fillStyle = inReport ? OXIDE : '#c9a96a';
-      g.fillRect(0, 0, 21.2, 2.1);
-      g.fillStyle = inReport ? '#f9f7f2' : INK;
-      g.font = `600 1.15px ${MONO()}`;
-      g.fillText('REPORT · 15–27 AUG 2026', 0.8, 1.45);
+    // The strip on the base's front: the time (live) or the report period (while browsing other days).
+    // A changed digit slides up out of its window as the new one comes in; the others stay still.
+    const SW = 22.6, SH = 3.55;
+    const d = decal('front', [15.7, 56.34, 79.7], SW, SH, (g) => {
+      const live = clock.shown != null;
+      g.fillStyle = !live && inReport ? OXIDE : '#c9a96a';
+      g.fillRect(0, 0, SW, SH);
+      g.fillStyle = !live && inReport ? '#f9f7f2' : INK;
+      if (!live) {
+        g.font = `600 1.45px ${MONO()}`;
+        g.fillText('REPORT · 15–27 AUG 2026', 0.9, 2.3);
+        return;
+      }
+      const from = clock.from ?? clock.shown!, to = clock.shown!;
+      const k = clock.t * clock.t * (3 - 2 * clock.t);
+      g.font = `800 2.9px ${MONO()}`;
+      const cw = g.measureText('0').width;
+      for (let i = 0; i < to.length; i++) {
+        const x = 0.9 + i * cw;
+        if (clock.from == null || from[i] === to[i] || k >= 1) g.fillText(to[i], x, 2.85);
+        else {
+          g.fillText(from[i] ?? '', x, 2.85 - k * SH);
+          g.fillText(to[i], x, 2.85 + (1 - k) * SH);
+        }
+      }
+      g.font = `700 1.45px ${MONO()}`;
+      g.textAlign = 'right';
+      g.fillText(st.calZone, SW - 0.8, 2.3);
+      g.textAlign = 'left';
     }, o, 40);
     calendar.group.add(d.mesh);
     return d;
@@ -722,7 +710,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
   /** Turn towards the date in the state; returns true while anything is still moving. */
   function stepCalendar(dt: number) {
     const { calM, calD } = st;
-    const key = `${calM}|${calD}`;
+    const key = `${st.calY}|${calM}|${calD}`;
     const first = calKey === '';
     if (key !== calKey) {
       calKey = key;
@@ -747,9 +735,9 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
         t.p.copy(slot.bars[i === cur ? 2 : low++]);
         if (i === cur) t.q.copy(t.faces.get(calM) ?? t.q);
       }
-      const wd = (new Date(Date.UTC(2026, calM, calD)).getUTCDay() + 6) % 7;
+      const wd = weekdayOf({ y: st.calY, m: calM, d: calD });
       turning[5].q.copy(turning[5].faces.get(wd) ?? turning[5].q);
-      const now = calM === 7 && calD >= 15 && calD <= 27;
+      const now = inReportPeriod({ y: st.calY, m: calM, d: calD });
       if (now !== inReport) {
         inReport = now;
         calStrip.redraw();
@@ -775,6 +763,25 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       }
     }
     return moving;
+  }
+
+  /** The strip's time follows the state; a changed digit slides over 0.35 s (at once with reduced motion). */
+  function stepClock(dt: number) {
+    const next = st.calTime;
+    if (next !== clock.shown || st.calZone !== clock.zone) {
+      const slide = !instant && clock.shown != null && next != null && st.calZone === clock.zone;
+      clock.from = slide ? clock.shown : null;
+      clock.t = slide ? 0 : 1;
+      clock.shown = next;
+      clock.zone = st.calZone;
+      calStrip.redraw();
+      return slide;
+    }
+    if (clock.t >= 1) return false;
+    clock.t = Math.min(1, clock.t + dt / 0.35);
+    if (clock.t >= 1) clock.from = null;
+    calStrip.redraw();
+    return clock.t < 1;
   }
 
   // Monitor screen: printed in the 3D view (the SVG overlay draws it in the flat drawing).
@@ -1129,57 +1136,150 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     );
   }
 
-  // Toy car: a GLB model (loaded lazily); a simple block stands in until it arrives.
-  const car = object('car', W(11, 68, 76));
+  // Toy car: a GLB model (loaded lazily); a simple block stands in until it arrives, and drives if it never does.
+  // The group sits on the rear axle (the point the driving model turns about); the model is set forward of it.
+  const car = object('car', W(START.x, START.y, 76));
+  const carYaw = new THREE.Group();
   const carBody = new THREE.Group();
-  car.group.add(carBody);
-  let carLoaded = false;
+  car.group.add(carYaw);
+  carYaw.add(carBody);
+  const sim = new CarSim(opts.reduced);
+  let carModel: CarStatus['model'] = 'loading';
+  let rig: CarRig | null = null;
+  const carListeners = new Set<(s: CarStatus) => void>();
+  let carKey = '';
+  let carSentAt = 0;
+  /** Headlight beams on the desk (colour render only). */
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(12, 8));
+  const beamMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   {
-    const ph = box([-7, 7, -3, 3, 0, 4], '#b4462b');
-    ph.position.set(0, 2, 0);
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 128;
+    const g = cv.getContext('2d');
+    if (g) {
+      // Two soft pools that widen away from the lamps (left edge = the car's nose).
+      [40, 88].forEach((y) => {
+        const gr = g.createRadialGradient(0, y, 2, 40, y, 150);
+        gr.addColorStop(0, 'rgba(255,233,190,0.9)');
+        gr.addColorStop(0.5, 'rgba(255,225,170,0.28)');
+        gr.addColorStop(1, 'rgba(255,225,170,0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 256, 128);
+      });
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    beamMat.map = tex;
+    beam.material = beamMat;
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(CAR.FRONT + 5.4, 0.12, 0);
+    beam.userData.renderOnly = true;
+    beam.raycast = () => {};
+    beam.visible = false;
+    carYaw.add(beam);
+    disposables.push(tex, beamMat, beam.geometry);
+  }
+  {
+    // Stand-in: a block the size of the car, its middle ahead of the rear axle.
+    const ph = box([-6.6, 6.6, -3, 3, 0, 7], '#3a4262');
+    ph.position.set(CAR.MID, 3.5, 0);
     carBody.add(ph);
     new GLTFLoader().load(
       '/models/desk-car.glb',
       (gltf) => {
         if (disposed) return;
-        carBody.clear();
+        carBody.remove(ph);
+        ph.geometry.dispose();
+        // Collected first: registering adds ink lines and outlines under each mesh, which a live traverse would visit.
         const meshes: THREE.Mesh[] = [];
-        gltf.scene.traverse((n) => {
-          if ((n as THREE.Mesh).isMesh) meshes.push(n as THREE.Mesh);
-        });
+        gltf.scene.traverse((n) => (n as THREE.Mesh).isMesh && meshes.push(n as THREE.Mesh));
         meshes.forEach((m) => {
-          const name = (m.material as THREE.Material).name;
           const src = m.material as THREE.MeshStandardMaterial;
-          const glass = name === 'glass', lamp = name === 'lamp', rim = name === 'rim';
-          const r = new THREE.MeshStandardMaterial({
-            color: src.color,
-            roughness: glass ? 0.15 : name === 'body' ? 0.35 : rim ? 0.3 : 0.7,
-            metalness: rim ? 0.6 : name === 'body' ? 0.15 : 0,
-            emissive: lamp ? '#ffe9c8' : '#000000',
-            emissiveIntensity: lamp ? 0.4 : 0,
+          const name = src.name;
+          const glass = name === 'Windows';
+          const light = name === 'Front_lights' || name === 'Brake_lights' || name === 'Turn_lights';
+          // Each mesh gets its own material, so every lamp can switch on its own.
+          const mat = new THREE.MeshStandardMaterial({
+            color: src.color.clone(),
+            roughness: glass ? 0.1 : name === 'Chassis' ? 0.42 : name === 'Mirror' || name === 'material' ? 0.3 : 0.75,
+            metalness: name === 'Mirror' || name === 'material' ? 0.6 : name === 'Chassis' ? 0.12 : 0,
+            transparent: glass,
+            opacity: glass ? 0.38 : 1,
+            depthWrite: !glass,
+            side: glass ? THREE.DoubleSide : THREE.FrontSide,
+            emissive: name === 'Front_lights' ? '#fff1d6' : name === 'Brake_lights' ? '#ff2a1a' : name === 'Turn_lights' ? '#ffa31a' : '#000000',
+            emissiveIntensity: 0,
             flatShading: true,
             polygonOffset: true,
             polygonOffsetFactor: 1,
             polygonOffsetUnits: 1,
           });
+          mat.name = name;
+          src.dispose();
           m.geometry.computeVertexNormals();
-          m.material = r;
-          register(m, { line: paperBasic(), render: r }, { edges: 50, outline: true });
-          disposables.push(m.geometry, src);
+          m.material = mat;
+          register(m, { line: paperBasic(), render: mat }, { edges: light ? false : 30, outline: !glass && !light, shadow: !glass });
+          disposables.push(m.geometry);
         });
-        // The model faces +X (forward), sits on its wheels at y = 0 and is centred.
-        carBody.add(gltf.scene);
-        carLoaded = true;
+        rig = rigCar(gltf.scene);
+        // The model faces +Z with its left at +X; turned a quarter so it faces +X (the desk heading 0), scaled to the
+        // desk and set back so its rear axle sits on the group's origin, its tyres on the desk.
+        const model = new THREE.Group();
+        model.rotation.y = Math.PI / 2;
+        model.scale.setScalar(CAR.SCALE);
+        model.position.set(CAR.AXLE * CAR.SCALE, 0.03 * CAR.SCALE, 0);
+        model.add(gltf.scene);
+        carBody.add(model);
+        carModel = 'model';
         moved = true;
         applyMode();
         invalidate();
       },
       undefined,
-      () => {},
+      (err) => {
+        // No model: the block stays and still drives (no wheels, doors or lights to work).
+        console.warn('Desk car: the model did not load; a plain block stands in.', err);
+        carModel = 'block';
+        moved = true;
+        invalidate();
+      },
     );
   }
-  const heading = new Damp(0, 6);
-  const carPos = { x: st.carX, y: st.carY };
+  const doorOpen = new Damp(0, 6);
+  /** Indicators flash about 75 times a minute: a timer draws a frame at each change, not every frame. */
+  let blinkFrom = 0;
+  let blink: ReturnType<typeof setInterval> | 0 = 0;
+  function syncBlink() {
+    const want = !!sim.indicator && !instant && !disposed;
+    if (want && !blink) {
+      blinkFrom = performance.now();
+      blink = setInterval(() => {
+        moved = true;
+        invalidate();
+      }, 400);
+    } else if (!want && blink) {
+      clearInterval(blink);
+      blink = 0;
+      moved = true;
+      invalidate();
+    }
+  }
+  const carParts = (): CarParts => (rig ? rig.parts : NO_PARTS);
+  function carStatus(): CarStatus {
+    return sim.status(carModel, carParts());
+  }
+  /** Tell the page when the car's state changes (a few times a second while it moves). */
+  function sendCar(now: number, force = false) {
+    const s = carStatus();
+    const k = `${s.model}|${s.ignition}|${s.lights}|${s.indicator}|${s.doors}|${s.auto}|${s.at}|${s.blocked}|${s.moving}|${Math.round(s.along * 50)}|${Math.round(s.steer * 4)}`;
+    if (k === carKey) return;
+    // While it moves, position updates go out at most every 120 ms; any other change (including stopping) at once.
+    if (!force && s.moving && now - carSentAt < 120 && carKey.split('|').slice(0, 9).join('|') === k.split('|').slice(0, 9).join('|')) return;
+    carKey = k;
+    carSentAt = now;
+    carListeners.forEach((f) => f(s));
+  }
 
   // Desk lamp: a banker's lamp. Brass base and stem, a green glass shade that tilts, and a pull chain.
   // Switched on it throws a warm spot with soft shadows.
@@ -1496,8 +1596,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     const n = objs.size;
     for (const ob of objs.values()) {
       const e = st.intro >= 1 ? 1 : easeOut((st.intro - (ob.order / n) * 0.62) / 0.38);
-      ob.lift.t = st.hover === ob.id && !(['desk', 'map', 'monitor', 'plant'].includes(ob.id) || ob.id.startsWith('drawer')) ? 1.6 : 0;
-      if (ob.id === 'car' && st.dragging) ob.lift.t = 1.2;
+      ob.lift.t = st.hover === ob.id && !(['desk', 'map', 'monitor', 'car'].includes(ob.id) || ob.id.startsWith('drawer')) ? 1.6 : 0;
       if (ob.lift.step(dt, instant)) more = true;
       rest.copy(ob.base);
       ob.group.position.set(rest.x, rest.y + ob.lift.v + (1 - e) * 4.4, rest.z);
@@ -1584,6 +1683,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
 
     // Calendar: the cubes, month bars and weekday block turn to the date.
     if (stepCalendar(dt)) more = true;
+    if (stepClock(dt)) more = true;
 
     // Keys press while held, and spring back.
     const now = performance.now();
@@ -1596,29 +1696,44 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       (k.mesh.material as THREE.MeshStandardMaterial).color.set(k.d.v > 0.5 ? (mode === 'render' ? '#e3b9a6' : '#cfc8bc') : '#ffffff');
     }
 
-    // Car: follow its position; turn to face where it goes (reversing keeps the heading).
-    const tx = st.carX + 7, ty = st.carY;
-    const dx = tx - carPos.x, dy = ty - carPos.y;
-    const k = instant ? 1 : 1 - Math.exp(-dt * 14);
-    const vx = dx * k, vy = dy * k;
-    carPos.x += vx;
-    carPos.y += vy;
-    const speed = Math.hypot(vx, vy) / Math.max(dt, 1e-3);
-    if (speed > 2) {
-      let want = Math.atan2(vy, vx);
-      if (Math.abs(angDiff(want, heading.v)) > (100 * Math.PI) / 180) want += Math.PI;
-      heading.t = heading.v + angDiff(want, heading.v);
-    } else if (Math.abs(dy) < 0.05 && Math.abs(angDiff(0, heading.v)) < 0.6 && !st.dragging) {
-      // Settled near straight: straighten up.
-      heading.t = heading.v + angDiff(Math.abs(angDiff(0, heading.v)) < Math.PI / 2 ? 0 : Math.PI, heading.v);
+    // Car: the driving model moves it; the wheels roll and the front ones steer; lights follow their switches.
+    if (sim.step(dt)) more = true;
+    {
+      const p = sim.pose;
+      car.group.position.x = p.x;
+      car.group.position.z = p.y;
+      // Picked up for a reset (on top of the entrance and the hover lift).
+      car.group.position.y += sim.lift * 5;
+      // Desk heading → rotation about world Y (desk y is world Z, so the sign flips).
+      carYaw.rotation.y = -p.h;
+      // Doors swing over about half a second (at once with reduced motion); the car waits until they are shut.
+      doorOpen.t = sim.doors ? 1 : 0;
+      if (doorOpen.step(dt, instant)) more = true;
+      sim.doorAmount = doorOpen.v;
+      if (rig) {
+        const roll = sim.rolled / CAR.SCALE;
+        for (const w of rig.wheels) {
+          w.node.rotation.y = w.front ? sim.steer : 0;
+          w.node.rotation.x = roll / w.r;
+        }
+        // The steering wheel turns about its column, about two and a half times the road wheels.
+        rig.steering?.node.quaternion.setFromAxisAngle(rig.steering.axis, -sim.steer * 2.4);
+        const e = doorOpen.v * doorOpen.v * (3 - 2 * doorOpen.v);
+        for (const d of rig.doors) d.node.rotation.y = d.sign * d.max * e;
+        const glow = mode === 'render';
+        const on = (now - blinkFrom) % 800 < 420 || instant;
+        const ind = sim.indicator;
+        rig.head.forEach((m) => (m.emissiveIntensity = glow && sim.lights ? 2.2 : 0));
+        rig.brake.forEach((m) => (m.emissiveIntensity = !glow ? 0 : sim.ignition && sim.braking ? 2.6 : sim.lights ? 0.8 : 0));
+        rig.left.forEach((m) => (m.emissiveIntensity = glow && on && (ind === 'left' || ind === 'hazard') ? 2.4 : 0));
+        rig.right.forEach((m) => (m.emissiveIntensity = glow && on && (ind === 'right' || ind === 'hazard') ? 2.4 : 0));
+      }
+      syncBlink();
+      const beamOn = mode === 'render' && sim.lights && !!rig?.parts.headlights;
+      beamMat.opacity = beamOn ? 0.55 : 0;
+      beam.visible = beamOn;
     }
-    if (heading.step(dt, instant)) more = true;
-    if (Math.abs(dx) + Math.abs(dy) > 0.01) more = true;
-    car.group.position.x = carPos.x;
-    car.group.position.z = carPos.y;
-    // Desk heading → rotation about world Y (desk y is world Z, so the sign flips).
-    carBody.rotation.y = -heading.v;
-    carBody.rotation.z = st.dragging ? 0.03 : 0;
+    sendCar(t);
 
     // Lamp light, bulb and glow; the shade tilts, and the chain dips as the lamp switches.
     lampTilt.t = st.lampTilt;
@@ -1664,7 +1779,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     const out = new Map<string, Pt[]>();
     scene.updateMatrixWorld();
     for (const ob of objs.values()) {
-      if (['desk', 'plant'].includes(ob.id)) continue;
+      if (ob.id === 'desk') continue;
       // Things in a drawer can be picked once it is properly open; the ease-out under the pointer is left out
       // of a drawer's outline, so it stays under the pointer.
       const slot = contents.findIndex((c) => c.includes(ob)), own = drawers.indexOf(ob);
@@ -1842,11 +1957,99 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
       invalidate();
       return true;
     },
-    carLoaded: () => carLoaded,
+    /** The toy car (driven from the car controls, the keyboard and by hand). */
+    car: {
+      status: carStatus,
+      subscribe(fn: (s: CarStatus) => void) {
+        carListeners.add(fn);
+        fn(carStatus());
+        return () => void carListeners.delete(fn);
+      },
+      /** Held controls: forward (1) or reverse (-1), steering left (1) or right (-1). Taking over stops the lane run. */
+      input(o: { throttle?: -1 | 0 | 1; steer?: -1 | 0 | 1 }) {
+        if (sim.auto && ((o.throttle ?? 0) !== 0 || (o.steer ?? 0) !== 0)) sim.stop();
+        if (o.throttle !== undefined) sim.throttle = o.throttle;
+        if (o.steer !== undefined) sim.steerIn = o.steer;
+        kick();
+      },
+      /** Let go of everything held (pointer up, focus lost, window hidden). */
+      release() {
+        sim.throttle = 0;
+        sim.steerIn = 0;
+        sim.push = null;
+        kick();
+      },
+      ignition(on = !sim.ignition) {
+        sim.ignition = on;
+        if (!on) sim.stop();
+        kick();
+        return on;
+      },
+      /** Headlights (and the taillights with them); false when the model has none. */
+      lights(on = !sim.lights) {
+        if (!carParts().headlights) return false;
+        sim.lights = on;
+        kick();
+        return on;
+      },
+      /** Left or right indicator, or the hazard lights (both); the same again switches it off. */
+      indicator(k: 'left' | 'right' | 'hazard') {
+        if (!carParts().indicators) return null;
+        const r = sim.setIndicator(k);
+        kick();
+        return r;
+      },
+      /** Open or close all four doors (only standing still, and where they have room to swing out). */
+      doors(open = !sim.doors): 'open' | 'closed' | 'moving' | 'no-room' | null {
+        if (!carParts().doors) return null;
+        const r = sim.setDoors(open);
+        kick();
+        return r;
+      },
+      /** Drive the lane to the other endpoint; from anywhere else it is first set back on the start. Again to stop. */
+      drive(): 'started' | 'stopped' | 'ignition' | 'doors' | 'from-start' {
+        if (sim.auto || sim.queueDrive) {
+          sim.stop();
+          kick();
+          return 'stopped';
+        }
+        if (!sim.ignition) return 'ignition';
+        if (sim.doorsOut) return 'doors';
+        let r: 'started' | 'from-start' = 'started';
+        if (sim.resetting) {
+          // Already being put back on the start: go as soon as it is down.
+          sim.queueDrive = true;
+          r = 'from-start';
+        } else if (!sim.drive()) {
+          sim.reset();
+          // With reduced motion the reset is instant, so the run can go at once.
+          if (!sim.drive()) sim.queueDrive = true;
+          r = 'from-start';
+        }
+        kick();
+        return r;
+      },
+      reset() {
+        sim.reset();
+        kick();
+      },
+      /** The middle of the car on the desk (for moving it by hand). */
+      mid() {
+        const p = sim.pose;
+        return { x: p.x + CAR.MID * Math.cos(p.h), y: p.y + CAR.MID * Math.sin(p.h) };
+      },
+      /** Move it by hand: where its middle should go (desk units), or null to let go. */
+      push(to: { x: number; y: number } | null) {
+        if (to && sim.auto) sim.stop();
+        sim.push = to;
+        kick();
+      },
+    },
     invalidate,
     warmUp,
     dispose() {
       disposed = true;
+      if (blink) clearInterval(blink);
       cancelAnimationFrame(raf);
       ro.disconnect();
       seen.disconnect();
@@ -1864,6 +2067,12 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
     },
   };
 
+  function kick() {
+    moved = true;
+    invalidate();
+    sendCar(performance.now(), true);
+  }
+
   function ob0(o: DeskObj) {
     return o;
   }
@@ -1872,13 +2081,6 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
 function easeOut(t: number) {
   const k = Math.min(1, Math.max(0, t));
   return 1 - Math.pow(1 - k, 3);
-}
-
-function angDiff(a: number, b: number) {
-  let d = a - b;
-  while (d > Math.PI) d -= 2 * Math.PI;
-  while (d < -Math.PI) d += 2 * Math.PI;
-  return d;
 }
 
 function convexHull(points: Pt[]): Pt[] {
