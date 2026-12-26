@@ -9,26 +9,29 @@
  * This is a demonstration on a miniature desk object, not a vehicle simulation: no engine, no sound, no forces.
  */
 
-/** "Low Poly Small car" (public/models/desk-car.glb) at 1.4× its own units. Measured on the model: wheel centres
- *  3.104 ahead of and 3.186 behind its origin, body −4.72 … 4.66 long, mirrors ±2.57 wide, 5.12 tall. */
+/** "tesla" (public/models/desk-car.glb, packed by _desk-models/_build/tesla.mjs), already in desk units with its
+ *  origin halfway between the axles on the ground. Measured on the packed model: wheel centres 4.00 ahead of and
+ *  behind its origin, body −6.98 … 6.55 long, ±2.97 wide with the mirrors, 3.87 tall. */
 export const CAR = {
   /** Model units → desk units. */
-  SCALE: 1.4,
+  SCALE: 1,
   /** Rear axle behind the model's origin (model units). */
-  AXLE: 3.186,
+  AXLE: 4.0,
+  /** Height of the model's origin above the desk (model units). */
+  LIFT: 0,
   /** Wheelbase. */
-  L: 8.806,
+  L: 8.0,
   /** Body ends from the rear axle (rounded up). */
-  BACK: 2.2,
-  FRONT: 11.0,
+  BACK: 3.0,
+  FRONT: 10.6,
   /** Half the width, mirrors included. */
-  HW: 3.6,
-  /** Half the width with the doors open (rounded up from the open doors' reach). */
-  HW_DOORS: 5.9,
+  HW: 3.0,
+  /** Half the width with the doors open (this model has no separate doors). */
+  HW_DOORS: 3.0,
   /** Middle of the body ahead of the rear axle. */
-  MID: 4.42,
-  /** Largest front-wheel angle (rad), about 46°. */
-  SMAX: 0.8,
+  MID: 3.8,
+  /** Largest front-wheel angle (rad), about 43°. */
+  SMAX: 0.75,
 } as const;
 
 export type Pose = { x: number; y: number; h: number };
@@ -96,10 +99,10 @@ export function blockedBy(p: Pose, hw: number = CAR.HW): string | null {
 const S = CAR.SMAX;
 const ARC = (CAR.L / Math.tan(S)) * Math.PI;
 const TURN: Seg[] = [
-  { dir: 1, s: -S, d: 3.189 },
-  { dir: -1, s: S, d: 10.341 },
-  { dir: 1, s: -S, d: 9.583 },
-  { dir: -1, s: S, d: ARC - 3.189 - 10.341 - 9.583 },
+  { dir: 1, s: -S, d: 4.971 },
+  { dir: -1, s: S, d: 8.378 },
+  { dir: 1, s: -S, d: 9.654 },
+  { dir: -1, s: S, d: ARC - 4.971 - 8.378 - 9.654 },
 ];
 const turnEnd = TURN.reduce((p, g) => travel(p, g.dir * g.d, g.s), { x: 0, y: 0, h: 0 } as Pose);
 /** How far the turn reaches ahead of where it starts (its outline, sampled). */
@@ -113,7 +116,7 @@ const turnReach = (() => {
   return reach;
 })();
 /** Lane across the desk front (rear-axle line), between the keyboard and the front edge. */
-const LANE_Y = 69.2;
+const LANE_Y = 68;
 /** The two endpoints: parked with the tail 3 units from each end of the desk, facing the other way along the lane. */
 export const START: Pose = { x: 3 + CAR.BACK, y: LANE_Y, h: 0 };
 export const END: Pose = { x: 157 - CAR.BACK, y: LANE_Y + turnEnd.y, h: Math.PI };

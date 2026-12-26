@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { NO_PARTS, type CarParts } from './deskCar';
 
 /**
- * The parts of "Low Poly Small car" (scailman) that move or light up, found by their node names in the model.
- * Its frame: +Z forward, +Y up, +X the car's left. Each wheel and door node already turns about the right point
- * (wheel centre, door hinge on the door's front edge), so the scene only sets their rotation.
+ * The parts of the desk car that move or light up, found by their node names in the model (public/models/desk-car.glb,
+ * named when it was packed: see _desk-models/_build/tesla.mjs). Its frame: +Z forward, +Y up, +X the car's left.
+ * Each wheel node turns about its wheel centre (and a door node, in a model that has doors, about its hinge), so the
+ * scene only sets their rotation.
  * A part only counts when its node is there; nothing is invented.
  */
 export type CarRig = {

@@ -462,7 +462,7 @@ export function StudioHero() {
                         <a href={c.licenseUrl} target="_blank" rel="noopener noreferrer license" className="underline decoration-st-line underline-offset-2 hover:text-st-ink">
                           {c.license}
                         </a>
-                        {carApi ? '' : ', simplified and recoloured'}
+                        {carApi ? ', simplified' : ', simplified and recoloured'}
                       </>
                     );
                   })()}

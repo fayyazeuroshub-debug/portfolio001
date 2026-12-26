@@ -1228,7 +1228,7 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
         const model = new THREE.Group();
         model.rotation.y = Math.PI / 2;
         model.scale.setScalar(CAR.SCALE);
-        model.position.set(CAR.AXLE * CAR.SCALE, 0.03 * CAR.SCALE, 0);
+        model.position.set(CAR.AXLE * CAR.SCALE, CAR.LIFT * CAR.SCALE, 0);
         model.add(gltf.scene);
         carBody.add(model);
         carModel = 'model';
