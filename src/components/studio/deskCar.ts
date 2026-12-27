@@ -127,6 +127,21 @@ const BACKUP = END.x - (TURN_AT + turnEnd.x);
 /** One run from either endpoint to the other: the second end's turn is the first one turned round, so a full
  *  run there and back ends exactly where it began. */
 export const RUN: Seg[] = [{ dir: 1, s: 0, d: LEG }, ...TURN, { dir: -1, s: 0, d: BACKUP }];
+/** How long the run from A to B is (the path scrolling the page drives along). */
+export const RUN_LENGTH = RUN.reduce((a, g) => a + g.d, 0);
+/** Where the car is `s` along the run from A (0 … RUN_LENGTH), the steering there and which way it rolls. */
+export function runPose(s: number): { pose: Pose; steer: number; dir: 1 | -1 } {
+  if (s >= RUN_LENGTH - 1e-6) return { pose: { ...END }, steer: 0, dir: -1 };
+  let p: Pose = { ...START };
+  let left = Math.max(0, s);
+  for (const g of RUN) {
+    const d = Math.min(left, g.d);
+    p = travel(p, g.dir * d, g.s);
+    left -= d;
+    if (left <= 1e-9) return { pose: p, steer: g.s, dir: g.dir };
+  }
+  return { pose: { ...END }, steer: 0, dir: -1 };
+}
 
 const near = (a: Pose, b: Pose) => Math.hypot(a.x - b.x, a.y - b.y) < 0.6 && Math.abs(angle(a.h - b.h)) < 0.06;
 export const angle = (d: number) => Math.atan2(Math.sin(d), Math.cos(d));
@@ -211,6 +226,11 @@ export class CarSim {
   /** Start the lane run as soon as a reset has put the car down. */
   queueDrive = false;
   private hop: { t: number; from: Pose } | null = null;
+  /** How far along the run from A it is (0 … RUN_LENGTH), or null when it is somewhere off the lane. */
+  private laneS: number | null = 0;
+  /** Where the page scroll wants it along the run; null once it is there or a hand, a key or a drive takes over. */
+  private scrollGoal: number | null = null;
+  private lastScroll = -1;
   private reduced: boolean;
   constructor(reduced: boolean) {
     this.reduced = reduced;
@@ -241,7 +261,17 @@ export class CarSim {
     return Math.min(1, Math.max(0, (mid - a) / (b - a)));
   }
 
+  /** The page scroll: 0 = parked at A, 1 = at B, in between that share of the way along the run. It drives only
+   *  while the car is on the lane (after a drive by hand or a push, Reset puts it back on it). True if it changed. */
+  scrollTo(k: number): boolean {
+    if (k === this.lastScroll) return false;
+    this.lastScroll = k;
+    this.scrollGoal = Math.min(1, Math.max(0, k)) * RUN_LENGTH;
+    return true;
+  }
+
   stop() {
+    this.scrollGoal = null;
     this.run = null;
     this.queueDrive = false;
     this.throttle = 0;
@@ -274,8 +304,10 @@ export class CarSim {
     this.push = null;
     const to = at === 'start' ? 'end' : 'start';
     const goal = to === 'end' ? END : START;
+    this.scrollGoal = null;
     if (this.reduced) {
       this.pose = { ...goal };
+      this.laneS = to === 'end' ? RUN_LENGTH : 0;
       this.v = 0;
       this.steer = 0;
       return true;
@@ -293,6 +325,7 @@ export class CarSim {
     this.doors = false;
     if (this.reduced) {
       this.pose = { ...START };
+      this.laneS = 0;
       this.steer = 0;
       return;
     }
@@ -303,7 +336,11 @@ export class CarSim {
   step(dt: number): boolean {
     const wasBraking = this.braking;
     this.braking = false;
+    const before = this.pose;
+    this.scrolled = false;
     const busy = this.stepMotion(dt);
+    // Moved some other way: it is on the lane again only when it stands on one of its ends.
+    if (!this.scrolled && this.pose !== before) this.laneS = near(this.pose, START) ? 0 : near(this.pose, END) ? RUN_LENGTH : null;
     // Indicators cancel themselves after a turn the way they point, as on a real car.
     const k = this.indicator === 'left' ? 1 : this.indicator === 'right' ? -1 : 0;
     if (k) {
@@ -344,6 +381,10 @@ export class CarSim {
       }
       return true;
     }
+
+    // Scrolling the page drives it along the run (a hand or the held keys take over from it).
+    if (this.push || this.throttle !== 0 || this.run) this.scrollGoal = null;
+    if (this.scrollGoal !== null && this.laneS !== null && !this.doorsOut) return this.stepScroll(dt);
 
     // A hand moving it: the middle follows the pointer, the nose turns to where it goes.
     if (this.push) {
@@ -394,6 +435,31 @@ export class CarSim {
       this.move(this.v * dt, this.steer);
     }
     return busy || want !== 0;
+  }
+
+  private scrolled = false;
+  /** Follow the scroll along the run: quick enough to keep up with it, slowing as it gets there. Forwards or
+   *  backwards along the same path, so scrolling back up drives it back the way it came. */
+  private stepScroll(dt: number): boolean {
+    this.scrolled = true;
+    const from = this.laneS!, goal = this.scrollGoal!;
+    const d = goal - from;
+    const speed = Math.max(VARC, Math.min(VMAX * 3, Math.abs(d) * 5));
+    const ds = this.reduced ? Math.abs(d) : Math.min(Math.abs(d), speed * dt);
+    const s = from + Math.sign(d) * ds;
+    const at = runPose(s);
+    this.rolled += at.dir * (s - from);
+    this.v = dt > 0 ? (at.dir * (s - from)) / dt : 0;
+    this.pose = s <= 1e-6 ? { ...START } : at.pose;
+    this.laneS = s;
+    this.blocked = null;
+    if (this.reduced) this.steer = at.steer;
+    else this.settleSteer(dt * 4, at.steer);
+    if (Math.abs(goal - s) < 1e-6) {
+      this.scrollGoal = null;
+      this.v = 0;
+    }
+    return true;
   }
 
   private settleSteer(dt: number, target: number) {

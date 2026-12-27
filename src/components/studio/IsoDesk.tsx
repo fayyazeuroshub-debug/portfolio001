@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, DESK_PEEK, deskObject, type DeskObject } from '@/data/studioDesk';
+import { CAR_DRIVE_END, CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, DESK_PEEK, deskObject, type DeskObject } from '@/data/studioDesk';
 import { easeOut, prefersReduced, useTween } from './motion';
 import { CAR_FILLS, CAR_LINES, CAR_SILHOUETTE } from '@/data/carModel';
 import { drawPixelated, drawTiles, makeGrid, snapshotRender, type MosaicGrid } from './mosaic';
@@ -584,6 +584,11 @@ export function IsoDesk({ progress, stage, openTop, openBottom, openLow, lamp, l
     if (!gl) return;
     return gl.car.subscribe(setCarS);
   }, [gl]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Scrolling down drives the 3D car from A along the lane to B (by the time the drawing is in colour);
+  // scrolling back up drives it back. Not with reduced motion: there it stays parked until it is driven.
+  useEffect(() => {
+    if (gl && !prefersReduced()) gl.car.scroll(Math.min(1, Math.max(0, progress / CAR_DRIVE_END)));
+  }, [gl, progress]);
   // Part of an object under the pointer (a key, a book, a date, a pipeline stage).
   const [pick, setPick] = useState<{ id: string; part?: string } | null>(null);
   const onPick = (e: PointerEvent<HTMLDivElement>) => {

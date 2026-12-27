@@ -2038,6 +2038,10 @@ export function createDesk3D(host: HTMLElement, opts: { onHulls: () => void; red
         sim.reset();
         kick();
       },
+      /** The page scroll: 0 parks it at A, 1 at B; in between it is that share of the way along the lane. */
+      scroll(k: number) {
+        if (sim.scrollTo(k)) kick();
+      },
       /** The middle of the car on the desk (for moving it by hand). */
       mid() {
         const p = sim.pose;
