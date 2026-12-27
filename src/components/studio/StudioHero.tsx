@@ -8,6 +8,9 @@ import { CAR_DRIVE_END, CAR_MAX, CAR_MIN, CAR_START, DESK_OBJECTS, deskObject, t
 import { CAR_3D_CREDIT, CAR_CREDIT } from '@/data/carModel';
 import { DeskPanel } from './DeskPanel';
 import { CarPanel, type CarApi } from './CarPanel';
+import { ownerEnabled } from './phoneOwner';
+
+const PhonePanel = dynamic(() => import('./PhonePanel').then((m) => m.PhonePanel), { ssr: false });
 import { IsoDesk } from './IsoDesk';
 import { useDamped, useOnce, useTween } from './motion';
 import { Cross, FineGrid, StatusDot } from './kit';
@@ -91,6 +94,20 @@ export function StudioHero() {
   const closeCarPanel = useCallback(() => {
     setCarOpen(false);
     setTimeout(() => document.querySelector<SVGElement>('[data-desk="car"]')?.focus({ preventScroll: true }), 0);
+  }, []);
+  // Owner only (this browser): the desk phone opens the Desk link panel instead of going straight to contact.
+  const [owner, setOwner] = useState(false);
+  useEffect(() => {
+    const read = () => setOwner(ownerEnabled());
+    read();
+    // Typed into the address bar of an open page, the switch arrives as a hash change.
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const closePhone = useCallback(() => {
+    setPhoneOpen(false);
+    setTimeout(() => document.querySelector<SVGElement>('[data-desk="phone"]')?.focus({ preventScroll: true }), 0);
   }, []);
   const intro = useOnce(seen, 1500);
   const opener = useRef<Element | null>(null);
@@ -255,7 +272,10 @@ export function StudioHero() {
       : undefined;
   // A panel would be magnified with the scene, so close it once the zoom starts.
   useEffect(() => {
-    if (zk > 0.02) setPanel(null);
+    if (zk > 0.02) {
+      setPanel(null);
+      setPhoneOpen(false);
+    }
   }, [zk > 0.02]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goToStage = (i: number) => {
@@ -291,6 +311,11 @@ export function StudioHero() {
       const next = carTarget >= CAR_MAX - 0.5 ? Math.max(CAR_MIN, carTarget - CAR_STEP) : Math.min(CAR_MAX, carTarget + CAR_STEP);
       setCarX(next);
       setAnnounce(`Toy car ${Math.round(((next - CAR_MIN) / (CAR_MAX - CAR_MIN)) * 100)}% along the desk.`);
+      return;
+    }
+    if (obj.id === 'phone' && owner) {
+      setPanel(null);
+      setPhoneOpen(true);
       return;
     }
     if (obj.target === 'books' || obj.target === 'papers' || obj.target === 'keys') {
@@ -492,6 +517,17 @@ export function StudioHero() {
                     onCar={setCarApi}
                   />
                 </div>
+                {phoneOpen && (
+                  <PhonePanel
+                    onClose={closePhone}
+                    onContact={() => {
+                      setPhoneOpen(false);
+                      opener.current = document.querySelector('[data-desk="phone"]');
+                      setOpenedBy('phone');
+                      setOs('contact');
+                    }}
+                  />
+                )}
                 {panel && <DeskPanel id={panel} onClose={closePanel} onRun={(id) => { setKeyPulse((n) => n + 1); runObject(id); }} onOpenReport={() => { panelOpener.current = null; setPanel(null); opener.current = document.querySelector('[data-desk="papers"]'); setOs('overview'); }} />}
               </div>
 
